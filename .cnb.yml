@@ -1,0 +1,77 @@
+# 一世仙 - CNB 云原生构建配置
+
+# NPC 通用流水线模板
+.npc: &npc
+  - docker:
+      image: ${CNB_DOCKER_REGISTRY}/${CNB_NPC_SLUG_LOWERCASE}:latest
+    stages:
+      - name: npc go
+        type: npc:go
+
+# ===== 按角色分配事件 =====
+
+# 策划：响应 Issue 讨论（玩法设计需求）
+策划:
+  issue.comment@npc: *npc
+
+# 剧情：响应 Issue 讨论（剧情需求、角色设定）
+剧情:
+  issue.comment@npc: *npc
+
+# 美术：响应 Issue 讨论（美术需求、视觉规范）
+美术:
+  issue.comment@npc: *npc
+
+# 音乐：响应 Issue 讨论（音乐音效需求）
+音乐:
+  issue.comment@npc: *npc
+
+# 开发：响应 Issue + PR 代码审查（核心编码角色）
+开发:
+  issue.comment@npc: *npc
+  pull_request.comment@npc: *npc
+  pull_request:
+    - docker:
+        image: ${CNB_DOCKER_REGISTRY}/${CNB_NPC_SLUG_LOWERCASE}:latest
+      stages:
+        - name: npc go
+          type: npc:go
+          options:
+            role: 开发
+            systemPrompt: |
+              你是代码审查员，审查本次 PR 变更。
+              重点检查：代码质量、性能问题、安全漏洞、最佳实践。
+              输出格式：问题列表（严重/建议/优化），给出具体修改建议。
+            userPrompt: 审查本次 PR 的代码变更，给出改进建议
+
+# 测试：响应 Issue + PR（测试用例 + 代码审查辅助）
+测试:
+  issue.comment@npc: *npc
+  pull_request:
+    - docker:
+        image: ${CNB_DOCKER_REGISTRY}/${CNB_NPC_SLUG_LOWERCASE}:latest
+      stages:
+        - name: npc go
+          type: npc:go
+          options:
+            role: 测试
+            systemPrompt: |
+              你是测试工程师，审查 PR 变更的测试覆盖。
+              重点检查：边界条件、异常处理、测试用例完整性。
+            userPrompt: 从测试角度审查本次 PR，指出测试盲点和风险点
+
+# 通用回退（未匹配角色时使用）
+$:
+  issue.comment@npc: *npc
+  pull_request.comment@npc: *npc
+
+# ===== 构建流水线 =====
+main:
+  push:
+    - services:
+        - docker
+      stages:
+        - name: Docker build
+          script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest .
+        - name: Docker push
+          script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
