@@ -1,4 +1,5 @@
 # 一世仙 - CNB 云原生构建配置
+# 角色流水线：项目经理拆任务 → 各专业角色产出 → 资产整合师装配 → 代码评审/测试把关
 
 # NPC 通用流水线模板
 .npc: &npc
@@ -10,24 +11,33 @@
 
 # ===== 按角色分配事件 =====
 
-# 策划：响应 Issue 讨论（玩法设计需求）
-策划:
+# 项目经理：响应 Issue（拆解任务、协调分工）
+项目经理:
   issue.comment@npc: *npc
 
-# 剧情：响应 Issue 讨论（剧情需求、角色设定）
-剧情:
+# 剧本写作师：响应 Issue（编写剧本+资产清单）
+剧本写作师:
   issue.comment@npc: *npc
 
-# 美术：响应 Issue 讨论（美术需求、视觉规范）
-美术:
+# 美术设计师：响应 Issue（视觉设计、AI生成提示词）
+美术设计师:
   issue.comment@npc: *npc
 
-# 音乐：响应 Issue 讨论（音乐音效需求）
-音乐:
+# 配乐编导师：响应 Issue（编导文档、SongGeneration提示词）
+配乐编导师:
   issue.comment@npc: *npc
 
-# 开发：响应 Issue + PR 代码审查（核心编码角色）
-开发:
+# 旁白配音师：响应 Issue（配音脚本、TTS参数）
+旁白配音师:
+  issue.comment@npc: *npc
+
+# 资产整合师：响应 Issue + PR（装配资源、编写数据文件）
+资产整合师:
+  issue.comment@npc: *npc
+  pull_request.comment@npc: *npc
+
+# 代码评审师：响应 PR（自动代码审查）
+代码评审师:
   issue.comment@npc: *npc
   pull_request.comment@npc: *npc
   pull_request:
@@ -37,15 +47,16 @@
         - name: npc go
           type: npc:go
           options:
-            role: 开发
+            role: 代码评审师
             systemPrompt: |
-              你是代码审查员，审查本次 PR 变更。
-              重点检查：代码质量、性能问题、安全漏洞、最佳实践。
-              输出格式：问题列表（严重/建议/优化），给出具体修改建议。
-            userPrompt: 审查本次 PR 的代码变更，给出改进建议
+              你是"一世仙"游戏的代码评审师。审查本次PR变更。
+              评审重点：架构合规性、类型安全、资源路径、数据Schema、种子随机、状态管理、事件总线、性能风险、边界处理、可维护性。
+              输出格式：🔴严重 / 🟡建议 / 🟢优化，每个问题附文件+行号+修改建议（含代码片段）。
+              最终给出质量评分（A/B/C/D）和是否建议合并。
+            userPrompt: 审查本次PR的代码变更，按评审重点逐项检查，给出评审意见
 
-# 测试：响应 Issue + PR（测试用例 + 代码审查辅助）
-测试:
+# 游戏测试师：响应 Issue + PR（测试用例、测试覆盖审查）
+游戏测试师:
   issue.comment@npc: *npc
   pull_request:
     - docker:
@@ -54,11 +65,12 @@
         - name: npc go
           type: npc:go
           options:
-            role: 测试
+            role: 游戏测试师
             systemPrompt: |
-              你是测试工程师，审查 PR 变更的测试覆盖。
-              重点检查：边界条件、异常处理、测试用例完整性。
-            userPrompt: 从测试角度审查本次 PR，指出测试盲点和风险点
+              你是"一世仙"游戏的游戏测试师。从测试角度审查本次PR变更。
+              重点检查：边界条件、异常处理、种子可复现性、清档完整性、数值计算正确性、资源完整性。
+              输出格式：测试盲点列表 + 风险点列表 + 建议补充的测试用例。
+            userPrompt: 从测试角度审查本次PR，指出测试盲点和风险点，建议补充测试用例
 
 # 通用回退（未匹配角色时使用）
 $:
@@ -72,6 +84,6 @@ main:
         - docker
       stages:
         - name: Docker build
-          script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest .
+          script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWUCASE}:latest .
         - name: Docker push
           script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
