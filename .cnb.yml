@@ -19,13 +19,29 @@
 剧本写作师:
   issue.comment@npc: *npc
 
-# 美术设计师：响应 Issue（视觉设计、AI生成提示词）
+# 美术设计师：响应 Issue（视觉设计、AI生成提示词）— 使用 LTX-auto-MV GPU 镜像
+.npc-art: &npc-art
+  - runner:
+      tags: cnb:arch:amd64:gpu
+    docker:
+      image: docker.cnb.cool/fuliai/comfyui_base/comfyui_cnb:v1.2
+    stages:
+      - name: npc go
+        type: npc:go
 美术设计师:
-  issue.comment@npc: *npc
+  issue.comment@npc: *npc-art
 
-# 配乐编导师：响应 Issue（编导文档、SongGeneration提示词）
+# 配乐编导师：响应 Issue（编导文档、SongGeneration提示词）— 使用 SongGeneration GPU 镜像
+.npc-music: &npc-music
+  - runner:
+      tags: cnb:arch:amd64:gpu
+    docker:
+      image: docker.cnb.cool/examples/ecosystem/ai-devel/tencent-song-generation-comfyui:v2.1
+    stages:
+      - name: npc go
+        type: npc:go
 配乐编导师:
-  issue.comment@npc: *npc
+  issue.comment@npc: *npc-music
 
 # 旁白配音师：响应 Issue（配音脚本、TTS参数）
 旁白配音师:
@@ -72,10 +88,21 @@
               输出格式：测试盲点列表 + 风险点列表 + 建议补充的测试用例。
             userPrompt: 从测试角度审查本次PR，指出测试盲点和风险点，建议补充测试用例
 
-# 通用回退（未匹配角色时使用）
+# 通用回退（未匹配角色时使用）+ 云原生开发环境
 $:
   issue.comment@npc: *npc
   pull_request.comment@npc: *npc
+  # GPU 云原生开发环境（点击「启动云原生开发」时使用，长驻 ComfyUI）
+  vscode:
+    - runner:
+        tags: cnb:arch:amd64:gpu
+      docker:
+        image: docker.cnb.cool/fuliai/comfyui_base/comfyui_cnb:v1.2
+      services:
+        - vscode
+      stages:
+        - name: 欢迎信息
+          script: echo "🎨 云原生 GPU 开发环境已就绪（LTX-auto-MV ComfyUI）"
 
 # ===== 构建流水线 =====
 main:
@@ -87,3 +114,4 @@ main:
           script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWUCASE}:latest .
         - name: Docker push
           script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
+
