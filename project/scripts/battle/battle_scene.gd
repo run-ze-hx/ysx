@@ -56,6 +56,9 @@ var enemy_data: Dictionary = {}
 var enemy_intents: Array = []
 var enemy_ai_type: String = ""
 
+# 当前战斗类型（避免跨场景残留）
+var current_battle_node_type: String = ""
+
 # -- 卡牌UI节点缓存 --
 var card_ui_nodes: Array[Control] = []
 
@@ -129,6 +132,9 @@ func start_battle(enemy: String) -> void:
 	battle_log.clear()
 	_log("[color=yellow]战斗开始！面对 %s[/color]" % enemy_data.get("name", "未知敌人"))
 	
+	# 记录当前战斗类型供结算使用
+	current_battle_node_type = GameState.next_node_type
+	
 	EventBus.battle_started.emit(enemy_id)
 	
 	# 开始第一回合
@@ -144,6 +150,14 @@ func _start_player_turn() -> void:
 	player_block = 0  # 护盾回合开始重置
 	first_hit_reduced = false  # 重置五行旗标记
 	
+	# 确保关键按钮可用
+	end_turn_btn.disabled = false
+	end_turn_btn.visible = true
+	elixir_btn.disabled = false
+	
+	# 清除旧法宝/灵宠主动技按钮，防止重复累积
+	_clear_active_skill_buttons()
+	
 	# 灵宠被动效果
 	_apply_spirit_passive()
 	
@@ -152,6 +166,11 @@ func _start_player_turn() -> void:
 	
 	# 处理玩家状态效果
 	_process_player_statuses_start()
+	
+	# 检查玩家是否因状态效果死亡（如内伤）
+	if player_hp_battle <= 0:
+		_on_battle_defeat()
+		return
 	
 	# 抽牌
 	var draw_count = GameState.get_draw_count()
@@ -436,6 +455,7 @@ func _on_end_turn() -> void:
 		return
 	is_player_turn = false
 	end_turn_btn.disabled = true
+	elixir_btn.disabled = true
 	
 	# 弃掉手牌
 	for card_id in hand:
@@ -444,6 +464,7 @@ func _on_end_turn() -> void:
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
+	_clear_active_skill_buttons()
 	
 	# 敌人回合
 	_start_enemy_turn()
@@ -452,9 +473,11 @@ func _on_end_turn() -> void:
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
 	
-	# 处理敌人状态
-	enemy_block = 0  # 敌人护盾回合重置
+	# 处理敌人状态（先结算DOT，消耗护盾）
 	_process_enemy_statuses_start()
+	
+	# 敌人护盾回合重置（DOT结算后再重置）
+	enemy_block = 0
 	
 	if enemy_hp <= 0:
 		_on_battle_victory()
@@ -469,9 +492,11 @@ func _start_enemy_turn() -> void:
 		_on_battle_defeat()
 		return
 	
-	# 下一回合
-	await get_tree().create_timer(0.5).timeout
-	_start_player_turn()
+	# 下一回合（安全等待，防止场景切换时崩溃）
+	if is_instance_valid(self):
+		await get_tree().create_timer(0.5).timeout
+		if is_instance_valid(self):
+			_start_player_turn()
 
 
 func _pick_enemy_intent() -> void:
@@ -555,6 +580,9 @@ func _execute_enemy_intent() -> void:
 ## -- 战斗结算 --
 
 func _on_battle_victory() -> void:
+	# 防止重复调用
+	if not is_player_turn and result_panel.visible:
+		return
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	_log("[color=gold]★ 战斗胜利！★[/color]")
@@ -565,7 +593,6 @@ func _on_battle_victory() -> void:
 	var lingqi_gained = drops.get("lingqi", 0)
 	
 	# 结算
-	GameState.hp = player_hp_battle
 	GameState.total_battles += 1
 	GameState.lingqi += lingqi_gained
 	
@@ -611,6 +638,9 @@ func _on_battle_victory() -> void:
 
 
 func _on_battle_defeat() -> void:
+	# 防止重复调用
+	if result_panel.visible:
+		return
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	_log("[color=red]✖ 战斗失败！✖[/color]")
@@ -635,6 +665,9 @@ func _on_battle_defeat() -> void:
 		if is_boss:
 			details += "降回上一境界"
 		else:
+			# 实际添加轻伤debuff
+			GameState.debuffs.append({"id": "qing_shang", "stacks": 1})
+			SaveService.save_game()
 			details += "获得[轻伤] debuff"
 		
 		result_details.text = details
@@ -650,7 +683,7 @@ func _on_battle_defeat() -> void:
 
 func _on_continue() -> void:
 	# Boss战后触发post_boss剧情
-	if GameState.next_node_type == "BOSS" and ContentRegistry.events.has("post_boss"):
+	if current_battle_node_type == "BOSS" and ContentRegistry.events.has("post_boss"):
 		var played = GameState.variables.get("played_events", [])
 		if "post_boss" not in played:
 			GameState.variables["force_story_event"] = "post_boss"
@@ -661,7 +694,7 @@ func _on_continue() -> void:
 		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
 	else:
 		# 非Boss战斗后推进层数
-		if GameState.next_node_type != "BOSS":
+		if current_battle_node_type != "BOSS":
 			var realm = ContentRegistry.get_realm(GameState.realm_id)
 			var total_layers: int = realm.get("total_layers", 20)
 			GameState.realm_layer = min(GameState.realm_layer + 1, total_layers)
@@ -748,6 +781,12 @@ func _update_ui() -> void:
 	# 状态效果显示
 	enemy_status_label.text = _format_statuses(enemy_statuses)
 	player_status_label.text = _format_statuses(player_statuses)
+	
+	# 真元为0且无手牌时提示
+	if is_player_turn and current_mana == 0 and hand.is_empty():
+		end_turn_btn.text = "结束回合 (无牌可出)"
+	else:
+		end_turn_btn.text = "结束回合"
 
 
 func _format_statuses(statuses: Dictionary) -> String:
@@ -771,10 +810,14 @@ func _get_status_name(sid: String) -> String:
 
 
 func _log(text: String) -> void:
+	if not is_instance_valid(battle_log):
+		return
 	battle_log.append_text(text + "\n")
-	# 自动滚动到底部
-	await get_tree().process_frame
-	battle_log.scroll_to_line(battle_log.get_line_count() - 1)
+	# 自动滚动到底部（安全等待）
+	if battle_log.is_inside_tree():
+		await get_tree().process_frame
+		if is_instance_valid(battle_log):
+			battle_log.scroll_to_line(battle_log.get_line_count() - 1)
 
 
 ## -- 五行旗首次受伤减半 --
@@ -797,17 +840,23 @@ func _apply_first_hit_reduce(total_dmg: int) -> int:
 	return total_dmg
 
 
+## -- 清除动态创建的法宝/灵宠按钮 --
+func _clear_active_skill_buttons() -> void:
+	var parent = hand_container.get_parent()
+	var old_btns: Array[Control] = []
+	for child in parent.get_children():
+		if child is Button and (child.name.begins_with("ActiveSkillBtn") or child.name == "SpiritSkillBtn"):
+			old_btns.append(child)
+	for b in old_btns:
+		if is_instance_valid(b):
+			b.queue_free()
+
+
 ## -- 法宝主动技 --
 var relic_cooldowns: Dictionary = {}  # relic_id -> cooldown_remaining
 
 func _refresh_active_skill_buttons() -> void:
-	# 清除旧按钮
-	var old_btns = []
-	for child in hand_container.get_parent().get_children():
-		if child is Button and child.name.begins_with("ActiveSkillBtn"):
-			old_btns.append(child)
-	for b in old_btns:
-		b.queue_free()
+	# 清除旧按钮（由 _start_player_turn 统一调用 _clear_active_skill_buttons）
 	
 	# 减少冷却
 	var to_erase: Array[String] = []
@@ -833,12 +882,12 @@ func _refresh_active_skill_buttons() -> void:
 		btn.custom_minimum_size = Vector2(100, 40)
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
-		btn.disabled = on_cooldown
+		btn.disabled = on_cooldown or not is_player_turn
 		if on_cooldown:
 			btn.modulate.a = 0.5
 		btn.pressed.connect(_on_use_active_skill.bind(relic_id))
 		hand_container.get_parent().add_child(btn)
-		btn.position = Vector2(end_turn_btn.position.x + 160, end_turn_btn.position.y)
+		btn.position = Vector2(end_turn_btn.position.x - 160, end_turn_btn.position.y)
 
 
 func _on_use_active_skill(relic_id: String) -> void:
@@ -871,7 +920,10 @@ func _on_use_active_skill(relic_id: String) -> void:
 	_log("使用法宝 [color=gold]%s[/color] 主动技 (CD%d回合)" % [relic.get("name", "法宝"), cd])
 	EventBus.card_played.emit(relic_id)
 	_update_ui()
+	# 刷新所有按钮
+	_clear_active_skill_buttons()
 	_refresh_active_skill_buttons()
+	_refresh_spirit_skill_button()
 	
 	# 检查敌人是否死亡
 	if enemy_hp <= 0:
@@ -882,12 +934,7 @@ func _on_use_active_skill(relic_id: String) -> void:
 var spirit_cooldown: int = 0
 
 func _refresh_spirit_skill_button() -> void:
-	var old_btns = []
-	for child in hand_container.get_parent().get_children():
-		if child is Button and child.name == "SpiritSkillBtn":
-			old_btns.append(child)
-	for b in old_btns:
-		b.queue_free()
+	# 清除旧按钮（由 _start_player_turn 统一调用 _clear_active_skill_buttons）
 	
 	if GameState.spirit_id.is_empty():
 		return
@@ -934,6 +981,9 @@ func _on_use_spirit_skill() -> void:
 	
 	_log("灵宠 [color=cyan]%s[/color] 发动主动技 (CD%d回合)" % [spirit.get("name", "灵宠"), cd])
 	_update_ui()
+	# 刷新所有按钮
+	_clear_active_skill_buttons()
+	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
 	
 	if enemy_hp <= 0:

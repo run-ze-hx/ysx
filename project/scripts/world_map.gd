@@ -238,7 +238,7 @@ func _on_node_selected(node_data: Dictionary) -> void:
 			if GameState.relics_equipped.size() > 0:
 				bonus += GameState.relics_equipped.size() * 0.1
 				bonus_desc += "\n  法宝共鸣: +%.0f%%" % [GameState.relics_equipped.size() * 10]
-			var final_rate = min(rate + bonus, 0.95)
+			var final_rate = min(rate + bonus, 0.8)
 			
 			text = "类型: 冲击瓶颈\n\n"
 			text += "需要灵气: %d\n" % bt_lingqi
@@ -389,7 +389,8 @@ func _do_breakthrough() -> void:
 			break
 	
 	# 投入灵气加成（每20灵气+15%，上限+30%）
-	var lingqi_for_bt: int = min(GameState.lingqi, 40)
+	var remaining_lingqi: int = GameState.lingqi - bt_lingqi
+	var lingqi_for_bt: int = min(remaining_lingqi, 40)
 	var lingqi_bonus: float = lingqi_for_bt / 20.0 * 0.15
 	lingqi_bonus = min(lingqi_bonus, 0.3)
 	if lingqi_for_bt > 0:
@@ -405,7 +406,7 @@ func _do_breakthrough() -> void:
 	
 	GameState.lingqi -= bt_lingqi
 	var base_rate = GameState.get_breakthrough_rate()
-	var final_rate = min(base_rate + bonus_rate, 0.95)
+	var final_rate = min(base_rate + bonus_rate, 0.8)
 	
 	_log_event("突破判定：基础 %.0f%% + 加成 %.0f%% = %.0f%%" % [base_rate * 100, bonus_rate * 100, final_rate * 100])
 	
