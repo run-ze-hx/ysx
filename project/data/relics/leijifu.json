@@ -1,0 +1,16 @@
+{
+	"id": "leijifu",
+	"name": "雷击符",
+	"description": "每3回合可使用：造成8点雷伤",
+	"flavor_text": "雷击符篆，引天雷之力。",
+	"type": "ACTIVE",
+	"passive_effects": [],
+	"active": {
+		"cooldown": 3,
+		"lingqi_cost": 0,
+		"effects": [
+			{"kind": "DAMAGE", "amount": 8, "target": "ENEMY", "damage_type": "lightning"}
+		]
+	},
+	"rarity": "UNCOMMON"
+}

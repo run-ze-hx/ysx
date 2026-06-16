@@ -1,0 +1,15 @@
+{
+	"id": "jiuyoudu",
+	"name": "九幽毒",
+	"description": "造成3点伤害，给敌人施加2层中毒",
+	"flavor_text": "九幽之毒，入骨三分。",
+	"cost": 1,
+	"type": "ATTACK",
+	"tags": ["poison"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 3, "target": "ENEMY", "damage_type": "poison"},
+		{"kind": "APPLY_STATUS", "amount": 2, "target": "ENEMY", "status_id": "poison"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

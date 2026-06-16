@@ -1,0 +1,16 @@
+{
+	"id": "huoya",
+	"name": "火鸦",
+	"description": "主动：CD2，造成4点火伤+点燃",
+	"type": "ACTIVE",
+	"passive_effects": [],
+	"active": {
+		"cooldown": 2,
+		"lingqi_cost": 0,
+		"effects": [
+			{"kind": "DAMAGE", "amount": 4, "target": "ENEMY", "damage_type": "fire"},
+			{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "burn"}
+		]
+	},
+	"rarity": "UNCOMMON"
+}

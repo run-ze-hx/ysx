@@ -1,0 +1,15 @@
+{
+	"id": "huoxing",
+	"name": "火星",
+	"description": "造成1点火伤+施加1层点燃（烈焰诀衍生）",
+	"flavor_text": "烈焰诀衍生的小火苗。",
+	"cost": 1,
+	"type": "DERIVED",
+	"tags": ["fire", "derived"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 1, "target": "ENEMY", "damage_type": "fire"},
+		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "burn"}
+	],
+	"rarity": "COMMON",
+	"exhaust": false
+}

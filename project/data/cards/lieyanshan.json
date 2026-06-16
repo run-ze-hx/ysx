@@ -1,0 +1,14 @@
+{
+	"id": "lieyanshan",
+	"name": "烈焰闪",
+	"description": "造成8点火属性伤害",
+	"flavor_text": "烈焰席卷，焚尽万物。",
+	"cost": 2,
+	"type": "ATTACK",
+	"tags": ["fire"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 8, "target": "ENEMY", "damage_type": "fire"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

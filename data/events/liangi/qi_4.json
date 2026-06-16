@@ -1,0 +1,118 @@
+{
+  "id": "qi_4",
+  "name": "独行磨砺",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 17
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "VAR_EQ",
+      "key": "independent",
+      "value": true
+    }
+  ],
+  "scenes": [
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": "十七场战斗。无师门相助，你全凭一己之力走到练气大成之境。这条路比想象中更加艰难。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": "一处荒废的山洞中，你发现了前人留下的痕迹——石壁上刻着密密麻麻的符文，似乎是一位前辈修士冲击瓶颈时的感悟。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": ""练气之巅，真元如海。瓶颈者，非力之限，乃心之壁。破壁之法，在于一念。"",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": "石壁角落，有三样残存的灵物——显然是前辈留下的馈赠，你只能取走其一。",
+      "choices": [
+        {
+          "text": "残破的破障丹——虽不完整，但仍有效力",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "elixir_pozhangdan"
+            },
+            {
+              "kind": "set_var",
+              "key": "cave_gift",
+              "value": "elixir"
+            }
+          ]
+        },
+        {
+          "text": "古老的灵符——蕴含一丝灵气之力",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "relic_lingfu"
+            },
+            {
+              "kind": "set_var",
+              "key": "cave_gift",
+              "value": "relic"
+            }
+          ]
+        },
+        {
+          "text": "回血丹两枚——前人留下的保命之物",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            },
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            },
+            {
+              "kind": "set_var",
+              "key": "cave_gift",
+              "value": "healing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": "你将石壁上的感悟默记于心。没有宗门的庇护，唯有靠自己。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/wild_cave",
+      "speaker": "",
+      "portrait": null,
+      "text": "洞外风声渐起，似乎在催促你——该去冲击那个瓶颈了。",
+      "choices": []
+    }
+  ],
+  "on_complete": [
+    {
+      "kind": "set_flag",
+      "key": "cave_discovered"
+    }
+  ],
+  "repeatable": false
+}

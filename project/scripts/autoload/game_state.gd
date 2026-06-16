@@ -1,0 +1,257 @@
+extends Node
+class_name GameState
+
+## 玩家全局状态管理（一命通关，死亡清空）
+
+# -- 种子与基础 --
+var seed_value: int = 0
+var current_node_id: String = ""
+var visited_nodes: Array[String] = []
+var is_dead: bool = false
+var next_enemy_id: String = ""
+var next_node_type: String = ""
+
+# -- 境界 --
+var realm_id: String = "liangi"
+var realm_layer: int = 1
+var total_battles: int = 0
+
+# -- 属性 --
+var hp: int = 30
+var max_hp: int = 30
+var lingqi: int = 0
+
+# -- 牌组 --
+var deck: Array[String] = []
+
+# -- 装备 --
+var relics_equipped: Array[String] = []  # 上限3
+
+# -- 灵宠 --
+var spirit_id: String = ""
+
+# -- 功法 --
+var techniques: Array[Dictionary] = []
+# 格式: [{"id": "jingxinjue", "level": 0, "battles_since_last_bt": 0}, ...]
+
+# -- 灵药 --
+var elixirs: Array[Dictionary] = []
+# 格式: [{"id": "huixuedan", "count": 1}, ...]
+
+# -- Debuff --
+var debuffs: Array[Dictionary] = []
+# 格式: [{"id": "qing_shang", "stacks": 1}, ...]
+
+# -- 剧情变量 --
+var variables: Dictionary = {}
+
+
+## 初始化新游戏
+func new_game(new_seed: int = -1) -> void:
+	if new_seed == -1:
+		new_seed = randi()
+	reset()
+	seed_value = new_seed
+	realm_id = "liangi"
+	realm_layer = 1
+	hp = 30
+	max_hp = 30
+	lingqi = 0
+	# 初始牌组：火球术×3, 金钟罩×3, 凝神×2, 突刺×2
+	deck = ["fireball", "fireball", "fireball",
+			"jinzhongzhao", "jinzhongzhao", "jinzhongzhao",
+			"ningshen", "ningshen",
+			"tuci", "tuci"]
+	# 初始功法
+	techniques = [
+		{"id": "jingxinjue", "level": 0, "battles_since_last_bt": 0},
+		{"id": "lieyanjue", "level": 0, "battles_since_last_bt": 0}
+	]
+	# 初始灵药
+	elixirs = [
+		{"id": "huixuedan", "count": 2},
+		{"id": "ningqidan", "count": 1}
+	]
+	spirit_id = ""
+	relics_equipped = []
+	visited_nodes = []
+	is_dead = false
+	variables = {}
+	print("[GameState] 新游戏已初始化，种子: %d" % seed_value)
+
+
+## 完全重置
+func reset() -> void:
+	seed_value = 0
+	realm_id = ""
+	realm_layer = 1
+	total_battles = 0
+	hp = 30
+	max_hp = 30
+	lingqi = 0
+	deck.clear()
+	relics_equipped.clear()
+	spirit_id = ""
+	techniques.clear()
+	elixirs.clear()
+	debuffs.clear()
+	variables.clear()
+	current_node_id = ""
+	visited_nodes.clear()
+	is_dead = false
+	print("[GameState] 状态已重置")
+
+
+## 获取当前真元（基础3 + 法宝加成 + debuff扣减）
+func get_current_mana() -> int:
+	var mana: int = 3
+	# 法宝加成
+	for relic_id in relics_equipped:
+		var relic = ContentRegistry.get_relic(relic_id)
+		if relic:
+			for eff in relic.get("passive_effects", []):
+				if eff.get("kind") == "ADD_MANA_PER_TURN":
+					mana += eff.get("amount", 0)
+	# debuff 扣减
+	for debuff in debuffs:
+		if debuff.get("id") == "qing_shang":
+			mana -= debuff.get("stacks", 1)
+		elif debuff.get("id") == "zhong_shang":
+			mana -= 2 * debuff.get("stacks", 1)
+	return max(mana, 1)
+
+
+## 获取抽牌数（基础5 + 法宝加成）
+func get_draw_count() -> int:
+	var count: int = 5
+	for relic_id in relics_equipped:
+		var relic = ContentRegistry.get_relic(relic_id)
+		if relic:
+			for eff in relic.get("passive_effects", []):
+				if eff.get("kind") == "DRAW_EXTRA":
+					count += eff.get("amount", 0)
+	return count
+
+
+## 获取冲击瓶颈成功率
+func get_breakthrough_rate() -> float:
+	var realm = ContentRegistry.get_realm(realm_id)
+	if not realm:
+		return 0.6
+	var base_rate: float = realm.get("base_success_rate", 0.6)
+	# 功法修正
+	for tech_data in techniques:
+		var tech = ContentRegistry.get_technique(tech_data.get("id", ""))
+		if tech:
+			base_rate += tech.get("realm_speed_modifier", 0.0) * tech_data.get("level", 0)
+	# 心伤 debuff
+	for debuff in debuffs:
+		if debuff.get("id") == "xin_shang":
+			base_rate -= 0.1 * debuff.get("stacks", 1)
+	return clampf(base_rate, 0.1, 0.8)
+
+
+## 获取逃走成功率
+func get_escape_rate(is_boss: bool = false) -> float:
+	var base_rate: float = 0.2
+	# 法宝加成
+	var relic_bonus: float = relics_equipped.size() * 0.1
+	# 灵药加成
+	var elixir_count: int = 0
+	for e in elixirs:
+		elixir_count += e.get("count", 0)
+	var elixir_bonus: float = elixir_count * 0.05
+	# 灵狐加成
+	var spirit_bonus: float = 0.0
+	if spirit_id == "linghu":
+		spirit_bonus = 0.15
+	var total: float = base_rate + relic_bonus + elixir_bonus + spirit_bonus
+	if is_boss:
+		total = base_rate + (relic_bonus + elixir_bonus + spirit_bonus) * 0.5
+	return clampf(total, 0.05, 0.8)
+
+
+## 增加灵药
+func add_elixir(id: String, count: int = 1) -> void:
+	for e in elixirs:
+		if e.get("id") == id:
+			e["count"] = e.get("count", 0) + count
+			return
+	elixirs.append({"id": id, "count": count})
+
+
+## 移除灵药
+func remove_elixir(id: String, count: int = 1) -> bool:
+	for i in range(elixirs.size()):
+		if elixirs[i].get("id") == id:
+			elixirs[i]["count"] -= count
+			if elixirs[i]["count"] <= 0:
+				elixirs.remove_at(i)
+			return true
+	return false
+
+
+## 增加牌
+func add_card_to_deck(card_id: String) -> void:
+	deck.append(card_id)
+
+
+## 是否有 debuff
+func has_debuff(debuff_id: String) -> bool:
+	for d in debuffs:
+		if d.get("id") == debuff_id:
+			return true
+	return false
+
+
+## 移除 debuff
+func remove_debuff(debuff_id: String) -> void:
+	var idx = debuffs.size() - 1
+	while idx >= 0:
+		if debuffs[idx].get("id") == debuff_id:
+			debuffs.remove_at(idx)
+			return
+		idx -= 1
+
+
+## 序列化（存档）
+func serialize() -> Dictionary:
+	return {
+		"seed_value": seed_value,
+		"realm_id": realm_id,
+		"realm_layer": realm_layer,
+		"total_battles": total_battles,
+		"hp": hp,
+		"max_hp": max_hp,
+		"lingqi": lingqi,
+		"deck": deck.duplicate(),
+		"relics_equipped": relics_equipped.duplicate(),
+		"spirit_id": spirit_id,
+		"techniques": techniques.duplicate(true),
+		"elixirs": elixirs.duplicate(true),
+		"debuffs": debuffs.duplicate(true),
+		"variables": variables.duplicate(),
+		"current_node_id": current_node_id,
+		"visited_nodes": visited_nodes.duplicate(),
+	}
+
+
+## 反序列化（读档）
+func deserialize(data: Dictionary) -> void:
+	seed_value = data.get("seed_value", 0)
+	realm_id = data.get("realm_id", "liangi")
+	realm_layer = data.get("realm_layer", 1)
+	total_battles = data.get("total_battles", 0)
+	hp = data.get("hp", 30)
+	max_hp = data.get("max_hp", 30)
+	lingqi = data.get("lingqi", 0)
+	deck = data.get("deck", [])
+	relics_equipped = data.get("relics_equipped", [])
+	spirit_id = data.get("spirit_id", "")
+	techniques = data.get("techniques", [])
+	elixirs = data.get("elixirs", [])
+	debuffs = data.get("debuffs", [])
+	variables = data.get("variables", {})
+	current_node_id = data.get("current_node_id", "")
+	visited_nodes = data.get("visited_nodes", [])
+	is_dead = false

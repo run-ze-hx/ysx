@@ -1,0 +1,267 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
+
+[node name="BattleScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_battle")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.08, 0.06, 0.12, 1)
+
+[node name="TurnLabel" type="Label" parent="."]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 5.0
+offset_right = 200.0
+offset_bottom = 30.0
+text = "回合: 1"
+
+[node name="PlayerInfoPanel" type="Panel" parent="."]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 35.0
+offset_right = 250.0
+offset_bottom = 120.0
+
+[node name="PlayerHPLabel" type="Label" parent="PlayerInfoPanel"]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 240.0
+offset_bottom = 35.0
+text = "HP: 30/30"
+
+[node name="PlayerManaLabel" type="Label" parent="PlayerInfoPanel"]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 40.0
+offset_right = 240.0
+offset_bottom = 65.0
+text = "真元: 3/3"
+
+[node name="PlayerBlockLabel" type="Label" parent="PlayerInfoPanel"]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 70.0
+offset_right = 240.0
+offset_bottom = 95.0
+text = "护盾: 0"
+
+[node name="PlayerStatusLabel" type="Label" parent="PlayerInfoPanel"]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 100.0
+offset_right = 240.0
+offset_bottom = 115.0
+text = ""
+
+[node name="DrawPileLabel" type="Label" parent="."]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 130.0
+offset_right = 120.0
+offset_bottom = 155.0
+text = "抽牌堆: 10"
+
+[node name="DiscardPileLabel" type="Label" parent="."]
+layout_mode = 1
+offset_left = 10.0
+offset_top = 160.0
+offset_right = 120.0
+offset_bottom = 185.0
+text = "弃牌堆: 0"
+
+[node name="EnemyArea" type="Control" parent="."]
+layout_mode = 1
+offset_left = 300.0
+offset_top = 10.0
+offset_right = 950.0
+offset_bottom = 350.0
+
+[node name="EnemyNameLabel" type="Label" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100.0
+offset_top = 0.0
+offset_right = 100.0
+offset_bottom = 25.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "敌人名称"
+
+[node name="EnemyHPBar" type="ProgressBar" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 30.0
+offset_right = 150.0
+offset_bottom = 50.0
+grow_horizontal = 2
+max_value = 100.0
+value = 100.0
+
+[node name="EnemyHPText" type="Label" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 50.0
+offset_bottom = 75.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "HP: 100/100"
+
+[node name="EnemyIntentLabel" type="Label" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 80.0
+offset_bottom = 110.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "意图: 攻击 8"
+
+[node name="EnemySprite" type="TextureRect" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -80.0
+offset_top = -40.0
+offset_right = 80.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.3, 0.2, 0.4, 1)
+
+[node name="StatusEffectsPanel" type="Panel" parent="EnemyArea"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 0.0
+offset_top = -30.0
+offset_right = 0.0
+
+[node name="StatusLabel" type="Label" parent="EnemyArea/StatusEffectsPanel"]
+layout_mode = 1
+offset_left = 5.0
+offset_top = 3.0
+offset_right = 295.0
+offset_bottom = 25.0
+text = ""
+
+[node name="HandArea" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_top = -200.0
+offset_right = 980.0
+
+[node name="HandContainer" type="HBoxContainer" parent="HandArea"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = -20.0
+theme_override_constants/separation = -40
+alignment = 1
+
+[node name="EndTurnButton" type="Button" parent="."]
+layout_mode = 1
+offset_left = 990.0
+offset_top = 620.0
+offset_right = 1260.0
+offset_bottom = 710.0
+text = "结束回合"
+
+[node name="ElixirButton" type="Button" parent="."]
+layout_mode = 1
+offset_left = 990.0
+offset_top = 550.0
+offset_right = 1260.0
+offset_bottom = 600.0
+text = "使用灵药"
+
+[node name="BattleLog" type="RichTextLabel" parent="."]
+layout_mode = 1
+offset_left = 960.0
+offset_top = 35.0
+offset_right = 1270.0
+offset_bottom = 350.0
+bbcode_enabled = true
+text = "战斗开始！"
+
+[node name="ResultPanel" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -150.0
+offset_right = 200.0
+offset_bottom = 150.0
+
+[node name="ResultTitle" type="Label" parent="ResultPanel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 20.0
+offset_bottom = 60.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "战斗胜利！"
+
+[node name="ResultDetails" type="Label" parent="ResultPanel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 70.0
+offset_bottom = 180.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "获得灵气: 10"
+
+[node name="ContinueBtn" type="Button" parent="ResultPanel"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -60.0
+offset_top = -40.0
+offset_right = 60.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "继续"

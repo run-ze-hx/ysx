@@ -1,0 +1,14 @@
+{
+	"id": "ningshen",
+	"name": "凝神",
+	"description": "抽2张牌",
+	"flavor_text": "凝神聚气，灵台清明。",
+	"cost": 0,
+	"type": "SPELL",
+	"tags": ["draw"],
+	"effects": [
+		{"kind": "DRAW", "amount": 2, "target": "SELF"}
+	],
+	"rarity": "COMMON",
+	"exhaust": false
+}

@@ -1,0 +1,10 @@
+{
+	"id": "linghu",
+	"name": "灵狐",
+	"description": "被动：逃走成功率+15%",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "ESCAPE_BONUS", "amount": 0.15}
+	],
+	"rarity": "RARE"
+}

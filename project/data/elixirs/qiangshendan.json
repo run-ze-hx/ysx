@@ -1,0 +1,10 @@
+{
+	"id": "qiangshendan",
+	"name": "强身丹",
+	"description": "永久+2最大HP",
+	"effects": [
+		{"kind": "ADD_MAX_HP", "amount": 2}
+	],
+	"use_context": "WORLD",
+	"rarity": "RARE"
+}

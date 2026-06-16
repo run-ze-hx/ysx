@@ -1,0 +1,19 @@
+{
+	"id": "wolf_demon",
+	"name": "山狼妖",
+	"max_hp": 18,
+	"intents": [
+		{"kind": "ATTACK", "amount": 6, "display": "撕咬 6"},
+		{"kind": "ATTACK", "amount": 8, "display": "猛扑 8"},
+		{"kind": "DEFEND", "amount": 4, "display": "防御 4"}
+	],
+	"ai": "aggressive",
+	"tags": ["normal", "beast"],
+	"drop_table": {
+		"lingqi": {"min": 5, "max": 10},
+		"items": [
+			{"id": "xuanwudun", "type": "card", "chance": 0.2},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.15}
+		]
+	}
+}

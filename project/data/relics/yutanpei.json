@@ -1,0 +1,11 @@
+{
+	"id": "yutanpei",
+	"name": "玉兔佩",
+	"description": "每回合获得2点护盾",
+	"flavor_text": "佩带此物，灵兔护体。",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "BLOCK", "amount": 2, "target": "SELF"}
+	],
+	"rarity": "UNCOMMON"
+}

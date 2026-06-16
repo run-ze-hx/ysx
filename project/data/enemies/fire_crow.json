@@ -1,0 +1,18 @@
+{
+	"id": "fire_crow",
+	"name": "火鸦",
+	"max_hp": 16,
+	"intents": [
+		{"kind": "ATTACK", "amount": 7, "display": "火羽 7"},
+		{"kind": "CAST", "amount": 5, "display": "火焰 5"}
+	],
+	"ai": "aggressive",
+	"tags": ["normal", "beast"],
+	"drop_table": {
+		"lingqi": {"min": 5, "max": 10},
+		"items": [
+			{"id": "pozhangzhou", "type": "card", "chance": 0.2},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.15}
+		]
+	}
+}

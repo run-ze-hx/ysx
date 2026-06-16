@@ -1,0 +1,22 @@
+{
+	"id": "snake_demon",
+	"name": "千年蛇妖",
+	"max_hp": 55,
+	"intents": [
+		{"kind": "ATTACK", "amount": 10, "display": "毒牙 10"},
+		{"kind": "DEFEND", "amount": 10, "display": "蛇蜕 10"},
+		{"kind": "ATTACK", "amount": 15, "display": "绞杀 15"},
+		{"kind": "BUFF", "amount": 2, "display": "蓄势 +2"}
+	],
+	"ai": "aggressive",
+	"tags": ["elite", "demon", "beast"],
+	"drop_table": {
+		"lingqi": {"min": 15, "max": 25},
+		"items": [
+			{"id": "leitingzhan", "type": "card", "chance": 0.4},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.5},
+			{"id": "xuantiejian", "type": "relic", "chance": 0.3},
+			{"id": "ningqidan", "type": "elixir", "chance": 0.3}
+		]
+	}
+}

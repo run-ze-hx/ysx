@@ -1,0 +1,10 @@
+{
+	"id": "pozhangedan",
+	"name": "破障丹",
+	"description": "冲击成功率+20%",
+	"effects": [
+		{"kind": "BREAKTHROUGH_BONUS", "amount": 0.2}
+	],
+	"use_context": "BOTH",
+	"rarity": "UNCOMMON"
+}

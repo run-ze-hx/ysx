@@ -1,0 +1,15 @@
+{
+	"id": "wuxinglunzhuan",
+	"name": "五行轮转",
+	"description": "获得6点护盾，下回合+1真元",
+	"flavor_text": "五行流转，生生不息。",
+	"cost": 1,
+	"type": "DEFEND",
+	"tags": ["block", "mana"],
+	"effects": [
+		{"kind": "BLOCK", "amount": 6, "target": "SELF"},
+		{"kind": "ADD_MANA", "amount": 1, "target": "SELF"}
+	],
+	"rarity": "RARE",
+	"exhaust": false
+}

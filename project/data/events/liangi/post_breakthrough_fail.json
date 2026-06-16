@@ -1,0 +1,107 @@
+{
+  "id": "post_breakthrough_fail",
+  "name": "瓶颈受挫",
+  "triggers": [
+    {
+      "type": "POST_BREAKTHROUGH",
+      "result": "fail"
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "丹田中，灵气漩涡越转越快，你将全身灵力倾注于此——冲击！",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "嗡——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "那道壁障纹丝不动。你的灵气如海浪拍击礁石，一波又一波，却始终无法突破分毫。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "反噬来了。灵气逆流，经脉剧痛，你闷哼一声，一口鲜血喷出。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "冲击瓶颈……失败了。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "（内心独白）",
+      "portrait": null,
+      "text": "差一点……就差那么一点。是我灵气不够，还是心境未到？",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "你挣扎着站起来。体内灵力散去大半，伤势不轻。但只要还活着……就还有机会。",
+      "choices": [
+        {
+          "text": "继续修炼，下次再冲击",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "fail_attitude",
+              "value": "persevere"
+            },
+            {
+              "kind": "add_lingqi",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "text": "去历练几场，打磨心境",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "fail_attitude",
+              "value": "wander"
+            },
+            {
+              "kind": "add_hp",
+              "amount": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/breakthrough_fail",
+      "speaker": "",
+      "portrait": null,
+      "text": "失败不可怕，可怕的是不敢再试。你擦去嘴角的血迹，眼中重新燃起斗志。",
+      "choices": []
+    }
+  ],
+  "on_complete": [
+    {
+      "kind": "set_flag",
+      "key": "breakthrough_failed"
+    }
+  ],
+  "repeatable": false
+}

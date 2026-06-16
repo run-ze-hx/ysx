@@ -1,0 +1,14 @@
+{
+	"id": "shehunshu",
+	"name": "摄魂术",
+	"description": "敌人下回合少造成3伤害",
+	"flavor_text": "摄人心魄，乱其心智。",
+	"cost": 1,
+	"type": "SPELL",
+	"tags": ["debuff"],
+	"effects": [
+		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "vulnerable"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

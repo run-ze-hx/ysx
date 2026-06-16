@@ -1,0 +1,111 @@
+{
+  "id": "qi_2",
+  "name": "暗流涌动",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 9
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "九场战斗。你的修为已从练气初窥渐入中段。夜幕降临，山间雾气浓重，你正沿小径返回宗门。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "忽然，一阵诡异的灵气波动从密林深处传来。不是妖兽的气息——是……人在修习禁术？",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_clearing",
+      "speaker": "",
+      "portrait": null,
+      "text": "你屏息凝神，悄悄靠近。月光下，一个黑袍身影正对着一具灵兽尸骸施展某种邪术，周身散发出令人作呕的黑色灵气。",
+      "choices": [
+        {
+          "text": "冲出去阻止他",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "qi_2_choice",
+              "value": "confront"
+            },
+            {
+              "kind": "add_debuff",
+              "id": "neishang",
+              "stacks": 1
+            },
+            {
+              "kind": "set_flag",
+              "key": "saw_cultivator"
+            }
+          ]
+        },
+        {
+          "text": "暗中观察，记住他的样貌",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "qi_2_choice",
+              "value": "observe"
+            },
+            {
+              "kind": "set_flag",
+              "key": "saw_cultivator"
+            }
+          ]
+        },
+        {
+          "text": "悄悄离开，不蹚这浑水",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "qi_2_choice",
+              "value": "flee"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/dark_clearing",
+      "speaker": "",
+      "portrait": null,
+      "text": "黑袍人似乎察觉到了什么，猛然回头。你只看到一双猩红的眼睛，和一道破空而去的黑影。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "那道身影消失在夜色中，只留下一句若有若无的话语——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "???",
+      "portrait": "art/portrait/mysterious_shadow",
+      "text": ""练气小辈……也配窥探吾之大道？"",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "你心头一凛。这个黑袍修士的修为，远在你之上。他的存在，意味着这片山林中暗流涌动。",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}

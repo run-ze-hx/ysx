@@ -1,0 +1,21 @@
+{
+	"id": "bandit",
+	"name": "土匪修士",
+	"max_hp": 26,
+	"intents": [
+		{"kind": "ATTACK", "amount": 8, "display": "刀劈 8"},
+		{"kind": "DEFEND", "amount": 4, "display": "格挡 4"},
+		{"kind": "ATTACK", "amount": 6, "display": "飞镖 6"},
+		{"kind": "BUFF", "amount": 1, "display": "蓄力 +1"}
+	],
+	"ai": "aggressive",
+	"tags": ["normal", "human"],
+	"drop_table": {
+		"lingqi": {"min": 7, "max": 13},
+		"items": [
+			{"id": "tuci", "type": "card", "chance": 0.15},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.2},
+			{"id": "yutanpei", "type": "relic", "chance": 0.1}
+		]
+	}
+}

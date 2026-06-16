@@ -1,0 +1,11 @@
+{
+	"id": "ningshenzhu",
+	"name": "凝神珠",
+	"description": "每回合+1灵气",
+	"flavor_text": "凝聚灵气的宝珠。",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "LINGQI_PER_TURN", "amount": 1}
+	],
+	"rarity": "UNCOMMON"
+}

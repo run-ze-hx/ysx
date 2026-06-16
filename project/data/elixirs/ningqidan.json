@@ -1,0 +1,10 @@
+{
+	"id": "ningqidan",
+	"name": "凝气丹",
+	"description": "获得5点灵气",
+	"effects": [
+		{"kind": "ADD_LINGQI", "amount": 5}
+	],
+	"use_context": "WORLD",
+	"rarity": "COMMON"
+}

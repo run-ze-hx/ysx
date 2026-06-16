@@ -1,0 +1,56 @@
+{
+  "id": "pre_breakthrough",
+  "name": "冲击之前",
+  "triggers": [
+    {
+      "type": "PRE_BREAKTHROUGH"
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "",
+      "portrait": null,
+      "text": "练气二十层。你已站在练气之巅，灵气充盈体内如江河奔涌。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "",
+      "portrait": null,
+      "text": "修炼室内，你盘膝而坐，开始运转体内真元。冲击瓶颈——从练气跨入筑基，这是每个修士都必须迈过的一道天堑。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "",
+      "portrait": null,
+      "text": "你闭上双眼，灵识沉入丹田。练气二十层的灵力在这一刻开始压缩、凝聚——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "",
+      "portrait": null,
+      "text": "丹田中，灵气化作漩涡，越转越快。你能感受到那道无形壁障的存在——练气与筑基之间，只隔着一层薄薄的膜。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "（内心独白）",
+      "portrait": null,
+      "text": "若能冲破此壁，我便不再是凡人。若失败……",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/meditation_chamber",
+      "speaker": "",
+      "portrait": null,
+      "text": "你深吸一口气。无论如何，这一步必须迈出。",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}

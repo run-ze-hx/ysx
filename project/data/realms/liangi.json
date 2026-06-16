@@ -1,0 +1,9 @@
+{
+	"id": "liangi",
+	"name": "练气",
+	"total_layers": 20,
+	"lingqi_per_layer": 5,
+	"breakthrough_lingqi": 50,
+	"base_success_rate": 0.6,
+	"boss_id": "magic_robber"
+}

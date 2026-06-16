@@ -1,0 +1,15 @@
+{
+	"id": "huishenjue",
+	"name": "回神诀",
+	"description": "抽3张牌，获得1真元",
+	"flavor_text": "回神定气，灵力充沛。",
+	"cost": 1,
+	"type": "SPELL",
+	"tags": ["draw", "mana"],
+	"effects": [
+		{"kind": "DRAW", "amount": 3, "target": "SELF"},
+		{"kind": "ADD_MANA", "amount": 1, "target": "SELF"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

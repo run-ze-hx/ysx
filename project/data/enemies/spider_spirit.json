@@ -1,0 +1,19 @@
+{
+	"id": "spider_spirit",
+	"name": "蜘蛛精",
+	"max_hp": 22,
+	"intents": [
+		{"kind": "ATTACK", "amount": 5, "display": "毒刺 5"},
+		{"kind": "ATTACK", "amount": 7, "display": "蛛丝缠绕 7"},
+		{"kind": "BUFF", "amount": 1, "display": "强化 +1"}
+	],
+	"ai": "aggressive",
+	"tags": ["normal", "demon"],
+	"drop_table": {
+		"lingqi": {"min": 6, "max": 12},
+		"items": [
+			{"id": "jiuyoudu", "type": "card", "chance": 0.2},
+			{"id": "ningqidan", "type": "elixir", "chance": 0.15}
+		]
+	}
+}

@@ -1,0 +1,19 @@
+{
+	"id": "stone_gargoyle",
+	"name": "石像鬼",
+	"max_hp": 30,
+	"intents": [
+		{"kind": "DEFEND", "amount": 8, "display": "石化 8"},
+		{"kind": "ATTACK", "amount": 9, "display": "石拳 9"},
+		{"kind": "DEFEND", "amount": 5, "display": "硬化 5"}
+	],
+	"ai": "defensive",
+	"tags": ["normal", "golem"],
+	"drop_table": {
+		"lingqi": {"min": 8, "max": 14},
+		"items": [
+			{"id": "xuanwudun", "type": "card", "chance": 0.25},
+			{"id": "lingfu", "type": "relic", "chance": 0.1}
+		]
+	}
+}

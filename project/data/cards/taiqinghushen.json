@@ -1,0 +1,15 @@
+{
+	"id": "taiqinghushen",
+	"name": "太清护身",
+	"description": "获得4点护盾，抽1张牌",
+	"flavor_text": "太清之气，护体安神。",
+	"cost": 1,
+	"type": "DEFEND",
+	"tags": ["block", "draw"],
+	"effects": [
+		{"kind": "BLOCK", "amount": 4, "target": "SELF"},
+		{"kind": "DRAW", "amount": 1, "target": "SELF"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

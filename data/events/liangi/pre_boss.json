@@ -1,0 +1,70 @@
+{
+  "id": "pre_boss",
+  "name": "劫难降临",
+  "triggers": [
+    {
+      "type": "BOSS_PRE"
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "练气二十层，你的修为已至顶峰。但就在你准备冲击瓶颈之际，天色骤变。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "乌云翻涌，雷声隐隐。天地间的灵气变得紊乱不堪，一股令人窒息的威压从天穹倾泻而下。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "这是——劫雷！",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "练气修士冲击筑基，必经天劫。劫雷会凝聚你周围所有怨气和煞气，化为实体——你必须击败它，才能获得冲击瓶颈的资格。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "第一道劫雷劈下，炸开尘土。烟尘之中，一个由雷光与魔气交织而成的身影缓缓浮现——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "魔修劫雷",
+      "portrait": "art/portrait/boss_moxiujielei",
+      "text": ""哈哈哈……又是一个不自量力的练气蝼蚁。吾乃天劫所化魔修，今日——便送你上路！"",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "双阶段战斗即将开始。第一阶段的劫雷天降，第二阶段魔修将彻底现出真身。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_sky",
+      "speaker": "",
+      "portrait": null,
+      "text": "你握紧了手中的法器。这一战，没有退路。",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}

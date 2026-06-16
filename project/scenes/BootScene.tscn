@@ -1,0 +1,92 @@
+[gd_scene load_steps=2 format=3 uid="uid://boot"]
+
+[ext_resource type="Script" path="res://scripts/boot_screen.gd" id="1_boot"]
+
+[node name="BootScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_boot")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.1, 0.1, 0.15, 1)
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 100.0
+offset_right = 200.0
+offset_bottom = 160.0
+grow_horizontal = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "一 世 仙"
+
+[node name="SubtitleLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -250.0
+offset_top = 180.0
+offset_right = 250.0
+offset_bottom = 210.0
+grow_horizontal = 2
+horizontal_alignment = 1
+text = "此生修，此世尽。一人一剑，一世成仙。"
+
+[node name="MenuContainer" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -200.0
+offset_right = 100.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 20
+
+[node name="NewGameBtn" type="Button" parent="MenuContainer"]
+layout_mode = 2
+custom_minimum_size.x = 200
+text = "开始修仙"
+
+[node name="ContinueBtn" type="Button" parent="MenuContainer"]
+layout_mode = 2
+custom_minimum_size.x = 200
+text = "继续修仙"
+
+[node name="QuitBtn" type="Button" parent="MenuContainer"]
+layout_mode = 2
+custom_minimum_size.x = 200
+text = "退出"
+
+[node name="VersionLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -30.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+horizontal_alignment = 2
+text = "MVP Demo v0.1"

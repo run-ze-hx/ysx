@@ -1,0 +1,47 @@
+{
+	"id": "jingxinjue",
+	"name": "静心诀",
+	"description": "稳态功法：增加真元和突破成功率",
+	"flavor_text": "静心凝气，道心坚定。",
+	"realm_speed_modifier": 0.1,
+	"breakthrough_cost": [10, 15, 20, 25, 30],
+	"levels": [
+		{
+			"level": 0,
+			"passive_effects": [],
+			"derived_card_id": ""
+		},
+		{
+			"level": 1,
+			"passive_effects": [
+				{"kind": "ADD_MANA_PER_TURN", "amount": 1}
+			],
+			"derived_card_id": ""
+		},
+		{
+			"level": 2,
+			"passive_effects": [
+				{"kind": "ADD_MANA_PER_TURN", "amount": 1},
+				{"kind": "BLOCK", "amount": 1, "target": "SELF"}
+			],
+			"derived_card_id": ""
+		},
+		{
+			"level": 3,
+			"passive_effects": [
+				{"kind": "ADD_MANA_PER_TURN", "amount": 1},
+				{"kind": "BLOCK", "amount": 2, "target": "SELF"}
+			],
+			"derived_card_id": ""
+		},
+		{
+			"level": 4,
+			"passive_effects": [
+				{"kind": "ADD_MANA_PER_TURN", "amount": 2},
+				{"kind": "BLOCK", "amount": 2, "target": "SELF"},
+				{"kind": "DRAW_EXTRA", "amount": 1}
+			],
+			"derived_card_id": ""
+		}
+	]
+}

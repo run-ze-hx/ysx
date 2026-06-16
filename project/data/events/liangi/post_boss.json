@@ -1,0 +1,83 @@
+{
+  "id": "post_boss",
+  "name": "新境初启",
+  "triggers": [
+    {
+      "type": "BOSS_POST",
+      "result": "victory"
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/clearing_after_battle",
+      "speaker": "",
+      "portrait": null,
+      "text": "魔修劫雷的残躯在雷光中消散，乌云渐渐散去。阳光穿透云层，洒落在你伤痕累累的身上。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/clearing_after_battle",
+      "speaker": "",
+      "portrait": null,
+      "text": "你赢了。天劫已过，练气巅峰的桎梏已碎。此刻——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/clearing_after_battle",
+      "speaker": "",
+      "portrait": null,
+      "text": "天地灵气如百川归海般涌入你的体内，经脉中流淌着前所未有的磅礴之力。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/clearing_after_battle",
+      "speaker": "",
+      "portrait": null,
+      "text": "丹田中，灵气凝实成液态——这是筑基的标志。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/clearing_after_battle",
+      "speaker": "（内心独白）",
+      "portrait": null,
+      "text": "从凡人到筑基……我终于走到了这一步。但真正的修仙之路，才刚刚开始。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/world_horizon",
+      "speaker": "",
+      "portrait": null,
+      "text": "远方，更广阔的天地在等待着你。金丹、元婴、化神、渡劫……直至飞升成仙。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/world_horizon",
+      "speaker": "",
+      "portrait": null,
+      "text": "但那是以后的故事了。这一世，你已在练气之境刻下了自己的名字。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/world_horizon",
+      "speaker": "",
+      "portrait": null,
+      "text": "筑基已成。此后的路，唯有继续前行——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/world_horizon",
+      "speaker": "",
+      "portrait": null,
+      "text": "【筑基境界开发中，敬请期待……】",
+      "choices": []
+    }
+  ],
+  "on_complete": [
+    {
+      "kind": "set_flag",
+      "key": "zhuji_reached"
+    }
+  ],
+  "repeatable": false
+}

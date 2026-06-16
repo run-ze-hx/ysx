@@ -1,0 +1,14 @@
+{
+	"id": "leitingzhan",
+	"name": "雷霆斩",
+	"description": "造成10点雷伤",
+	"flavor_text": "雷霆万钧，一剑斩天。",
+	"cost": 3,
+	"type": "ATTACK",
+	"tags": ["lightning"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 10, "target": "ENEMY", "damage_type": "lightning"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

@@ -1,0 +1,21 @@
+{
+	"id": "evil_cultivator",
+	"name": "邪修散修",
+	"max_hp": 50,
+	"intents": [
+		{"kind": "CAST", "amount": 8, "display": "邪法 8"},
+		{"kind": "ATTACK", "amount": 12, "display": "魔爪 12"},
+		{"kind": "DEFEND", "amount": 6, "display": "魔盾 6"},
+		{"kind": "BUFF", "amount": 3, "display": "凝魔 +3"}
+	],
+	"ai": "defensive",
+	"tags": ["elite", "human"],
+	"drop_table": {
+		"lingqi": {"min": 15, "max": 25},
+		"items": [
+			{"id": "shehunshu", "type": "card", "chance": 0.4},
+			{"id": "lingfu", "type": "relic", "chance": 0.3},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.4}
+		]
+	}
+}

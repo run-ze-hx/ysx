@@ -1,0 +1,11 @@
+{
+	"id": "wuxingqi",
+	"name": "五行旗",
+	"description": "首次受到的伤害减半",
+	"flavor_text": "五行之力护体。",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "FIRST_HIT_REDUCE", "amount": 50}
+	],
+	"rarity": "RARE"
+}

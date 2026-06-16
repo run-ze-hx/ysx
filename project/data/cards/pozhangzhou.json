@@ -1,0 +1,15 @@
+{
+	"id": "pozhangzhou",
+	"name": "破障咒",
+	"description": "造成4伤害，给敌人施加2层点燃",
+	"flavor_text": "破除万障，烈焰焚身。",
+	"cost": 1,
+	"type": "SPELL",
+	"tags": ["fire", "debuff"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 4, "target": "ENEMY", "damage_type": "fire"},
+		{"kind": "APPLY_STATUS", "amount": 2, "target": "ENEMY", "status_id": "burn"}
+	],
+	"rarity": "RARE",
+	"exhaust": false
+}

@@ -1,0 +1,10 @@
+{
+	"id": "jiedudan",
+	"name": "解毒丹",
+	"description": "清除一个debuff",
+	"effects": [
+		{"kind": "REMOVE_STATUS", "status_id": "any"}
+	],
+	"use_context": "WORLD",
+	"rarity": "UNCOMMON"
+}

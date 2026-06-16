@@ -1,0 +1,14 @@
+{
+	"id": "wuxingpo",
+	"name": "五行破",
+	"description": "造成7点伤害，无视护盾",
+	"flavor_text": "五行归一，破除万法。",
+	"cost": 2,
+	"type": "ATTACK",
+	"tags": ["ultimate"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 7, "target": "ENEMY", "damage_type": "true"}
+	],
+	"rarity": "RARE",
+	"exhaust": true
+}

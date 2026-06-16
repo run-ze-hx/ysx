@@ -1,0 +1,10 @@
+{
+	"id": "yutu",
+	"name": "玉兔",
+	"description": "被动：每回合+1真元",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "ADD_MANA_PER_TURN", "amount": 1}
+	],
+	"rarity": "COMMON"
+}

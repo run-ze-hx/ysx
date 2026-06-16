@@ -1,0 +1,15 @@
+{
+	"id": "hanbingci",
+	"name": "寒冰刺",
+	"description": "造成5点冰伤，给敌人施加1层冻结",
+	"flavor_text": "寒气凝化冰刺，刺骨穿心。",
+	"cost": 2,
+	"type": "ATTACK",
+	"tags": ["ice"],
+	"effects": [
+		{"kind": "DAMAGE", "amount": 5, "target": "ENEMY", "damage_type": "ice"},
+		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "freeze"}
+	],
+	"rarity": "UNCOMMON",
+	"exhaust": false
+}

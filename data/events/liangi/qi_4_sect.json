@@ -1,0 +1,129 @@
+{
+  "id": "qi_4",
+  "name": "师门考验",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 17
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "VAR_EQ",
+      "key": "sect",
+      "value": "qingyun"
+    }
+  ],
+  "scenes": [
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "",
+      "portrait": null,
+      "text": "十七场战斗。你的气息已臻练气大成之境，距离冲击瓶颈，只差最后的磨砺。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "",
+      "portrait": null,
+      "text": "青云宗议事大殿。周师兄站在殿前，身后站着两位长老。殿内气氛肃穆。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "周师兄",
+      "portrait": "art/portrait/zhou_shixiong_serious",
+      "text": "你来得正好。宗门决议，凡冲击瓶颈者，须先过一道师门考验。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "清虚长老",
+      "portrait": "art/portrait/elder_qingxu",
+      "text": "练气之路，虽只是修仙起点，却也藏着无数凶险。冲击瓶颈若心境不稳，轻则灵力溃散，重则……走火入魔，道基尽毁。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "清虚长老",
+      "portrait": "art/portrait/elder_qingxu",
+      "text": "老夫给你三样东西，你只能择其一。好好想想，冲击瓶颈时可还用得上。",
+      "choices": [
+        {
+          "text": "破障丹——冲击成功率大增",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "elixir_pozhangdan"
+            },
+            {
+              "kind": "set_var",
+              "key": "trial_gift",
+              "value": "elixir"
+            }
+          ]
+        },
+        {
+          "text": "凝神珠——每回合额外恢复真元",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "relic_ningshenzhu"
+            },
+            {
+              "kind": "set_var",
+              "key": "trial_gift",
+              "value": "relic"
+            }
+          ]
+        },
+        {
+          "text": "回血丹三枚——保命要紧",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            },
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            },
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            },
+            {
+              "kind": "set_var",
+              "key": "trial_gift",
+              "value": "healing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "清虚长老",
+      "portrait": "art/portrait/elder_qingxu_smile",
+      "text": "嗯。去吧。记住——修仙之路，最忌贪心。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_hall",
+      "speaker": "周师兄",
+      "portrait": "art/portrait/zhou_shixiong_neutral",
+      "text": "（低声）小心那个黑袍人。近日宗门附近异动频繁，长老们……似乎有所隐瞒。",
+      "choices": []
+    }
+  ],
+  "on_complete": [
+    {
+      "kind": "set_flag",
+      "key": "trial_completed"
+    }
+  ],
+  "repeatable": false
+}

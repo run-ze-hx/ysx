@@ -1,0 +1,83 @@
+{
+  "id": "post_breakthrough_ok",
+  "name": "筑基顿悟",
+  "triggers": [
+    {
+      "type": "POST_BREAKTHROUGH",
+      "result": "success"
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "",
+      "portrait": null,
+      "text": "轰——！",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "",
+      "portrait": null,
+      "text": "丹田中那道壁障轰然碎裂！灵气如洪水般涌出，冲刷你的四肢百骸、经脉穴窍。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "",
+      "portrait": null,
+      "text": "天地之间似乎有什么发生了变化。你睁开双眼——世界，变了。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "",
+      "portrait": null,
+      "text": "以前看山是山，现在……山中有灵脉流转，地底有灵泉涌动，空气中每一粒尘埃都蕴含着灵气。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "",
+      "portrait": null,
+      "text": "你站起来，体内真元比练气时浑厚了何止十倍。这便是——筑基。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/breakthrough_success",
+      "speaker": "（内心独白）",
+      "portrait": null,
+      "text": "从凡人到筑基，走了多久？经历了多少生死？但这一切……都是值得的。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_gate",
+      "speaker": "",
+      "portrait": null,
+      "text": "然而你也清楚，筑基不过是修仙长路上的又一步。前方还有金丹、元婴……以及那个传说中的飞升。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_gate",
+      "speaker": "",
+      "portrait": null,
+      "text": "但那是以后的事了。此刻——",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/qingyun_gate",
+      "speaker": "",
+      "portrait": null,
+      "text": "你终于踏入了修仙的正门。筑基已成，大道可期。",
+      "choices": []
+    }
+  ],
+  "on_complete": [
+    {
+      "kind": "set_flag",
+      "key": "breakthrough_success"
+    }
+  ],
+  "repeatable": false
+}

@@ -1,0 +1,19 @@
+{
+	"id": "water_ghost",
+	"name": "水鬼",
+	"max_hp": 24,
+	"intents": [
+		{"kind": "ATTACK", "amount": 5, "display": "水箭 5"},
+		{"kind": "DEFEND", "amount": 5, "display": "水幕 5"},
+		{"kind": "ATTACK", "amount": 8, "display": "溺水 8"}
+	],
+	"ai": "defensive",
+	"tags": ["normal", "undead"],
+	"drop_table": {
+		"lingqi": {"min": 6, "max": 12},
+		"items": [
+			{"id": "hanbingci", "type": "card", "chance": 0.2},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.2}
+		]
+	}
+}

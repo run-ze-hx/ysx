@@ -1,0 +1,19 @@
+{
+	"id": "tree_spirit",
+	"name": "树精",
+	"max_hp": 28,
+	"intents": [
+		{"kind": "DEFEND", "amount": 6, "display": "木质护甲 6"},
+		{"kind": "ATTACK", "amount": 7, "display": "藤鞭 7"},
+		{"kind": "BUFF", "amount": 2, "display": "强化 +2"}
+	],
+	"ai": "defensive",
+	"tags": ["normal", "spirit"],
+	"drop_table": {
+		"lingqi": {"min": 7, "max": 13},
+		"items": [
+			{"id": "taiqinghushen", "type": "card", "chance": 0.2},
+			{"id": "huixuedan", "type": "elixir", "chance": 0.15}
+		]
+	}
+}

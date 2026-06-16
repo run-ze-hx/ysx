@@ -1,0 +1,11 @@
+{
+	"id": "lingfu",
+	"name": "灵符",
+	"description": "每回合+1真元",
+	"flavor_text": "一张古老灵符，蕴含灵力。",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "ADD_MANA_PER_TURN", "amount": 1}
+	],
+	"rarity": "COMMON"
+}

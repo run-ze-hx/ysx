@@ -1,0 +1,110 @@
+{
+  "id": "qi_3",
+  "name": "道心问途",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 13
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "十三场战斗。你的身上多了不少伤痕，灵力也更精纯了些。但修仙之路，越往后越难。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "悬崖边上，你独自伫立。山下云海翻涌，远处的修仙者灯火如星。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "你想起入门时老者的话——"修仙一途，九死一生。一命通关，非大毅力者不可为。"",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "（内心独白）",
+      "portrait": null,
+      "text": "我到底在追求什么？长生？力量？还是……不过是凡人的执念？",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "山风呼啸，你的道心在这风声中微微动摇。此刻，你必须做出回答——",
+      "choices": [
+        {
+          "text": "追求长生——此生不灭，永世不朽",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "dao_heart",
+              "value": "immortality"
+            },
+            {
+              "kind": "add_hp",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "text": "追求力量——有朝一日，无人可欺",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "dao_heart",
+              "value": "power"
+            },
+            {
+              "kind": "add_lingqi",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "text": "不知为何，只想走下去——路在脚下，不问归途",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "dao_heart",
+              "value": "wanderer"
+            },
+            {
+              "kind": "add_item",
+              "id": "elixir_huixuedan"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "风渐渐停了。你的心中似乎有了答案，虽然模糊，但足以支撑你继续前行。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/cliff_edge",
+      "speaker": "",
+      "portrait": null,
+      "text": "练气十三层，距瓶颈尚有七层。前路依旧凶险，但你的眼神已比昨日更加坚定。",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}

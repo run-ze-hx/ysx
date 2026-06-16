@@ -1,0 +1,10 @@
+{
+	"id": "huixuedan",
+	"name": "回血丹",
+	"description": "恢复8点HP",
+	"effects": [
+		{"kind": "HEAL", "amount": 8}
+	],
+	"use_context": "WORLD",
+	"rarity": "COMMON"
+}

@@ -1,0 +1,11 @@
+{
+	"id": "xuantiejian",
+	"name": "玄铁剑",
+	"description": "攻击牌+2伤害",
+	"flavor_text": "千年玄铁所铸，锋利无匹。",
+	"type": "PASSIVE",
+	"passive_effects": [
+		{"kind": "ATTACK_BONUS", "amount": 2}
+	],
+	"rarity": "UNCOMMON"
+}

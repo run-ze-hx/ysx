@@ -1,0 +1,19 @@
+{
+	"id": "wind_demon",
+	"name": "风魔",
+	"max_hp": 20,
+	"intents": [
+		{"kind": "ATTACK", "amount": 10, "display": "风刃 10"},
+		{"kind": "ATTACK", "amount": 6, "display": "旋风 6"},
+		{"kind": "UNKNOWN", "amount": 5, "display": "??? ?"}
+	],
+	"ai": "aggressive",
+	"tags": ["normal", "elemental"],
+	"drop_table": {
+		"lingqi": {"min": 8, "max": 15},
+		"items": [
+			{"id": "huishenjue", "type": "card", "chance": 0.2},
+			{"id": "ningqidan", "type": "elixir", "chance": 0.2}
+		]
+	}
+}
