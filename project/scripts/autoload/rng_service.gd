@@ -1,5 +1,4 @@
 extends Node
-class_name RNGService
 
 ## 种子随机服务 - 确保同种子可复现
 

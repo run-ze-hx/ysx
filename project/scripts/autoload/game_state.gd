@@ -1,5 +1,4 @@
 extends Node
-class_name GameState
 
 ## 玩家全局状态管理（一命通关，死亡清空）
 
@@ -245,13 +244,13 @@ func deserialize(data: Dictionary) -> void:
 	hp = data.get("hp", 30)
 	max_hp = data.get("max_hp", 30)
 	lingqi = data.get("lingqi", 0)
-	deck = data.get("deck", [])
-	relics_equipped = data.get("relics_equipped", [])
+	deck.assign(data.get("deck", []))
+	relics_equipped.assign(data.get("relics_equipped", []))
 	spirit_id = data.get("spirit_id", "")
-	techniques = data.get("techniques", [])
-	elixirs = data.get("elixirs", [])
-	debuffs = data.get("debuffs", [])
+	techniques.assign(data.get("techniques", []))
+	elixirs.assign(data.get("elixirs", []))
+	debuffs.assign(data.get("debuffs", []))
 	variables = data.get("variables", {})
 	current_node_id = data.get("current_node_id", "")
-	visited_nodes = data.get("visited_nodes", [])
+	visited_nodes.assign(data.get("visited_nodes", []))
 	is_dead = false

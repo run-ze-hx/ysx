@@ -1,5 +1,4 @@
 extends Node
-class_name ContentRegistry
 
 ## 内容注册表 - 启动时加载所有游戏内容数据
 

@@ -1,5 +1,4 @@
 extends Node
-class_name SaveService
 
 ## 存档服务 - 单存档，陨落即清空
 

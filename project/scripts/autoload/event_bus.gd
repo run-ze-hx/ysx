@@ -1,5 +1,4 @@
 extends Node
-class_name EventBus
 
 ## 全局事件总线 - 跨系统通信
 

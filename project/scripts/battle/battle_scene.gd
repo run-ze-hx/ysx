@@ -702,12 +702,12 @@ func _check_event_conditions(event: Dictionary) -> bool:
 			"VAR_EQ":
 				var key = cond.get("key", "")
 				var value = cond.get("value", null)
-					if GameState.variables.get(key, null) != value:
+				if GameState.variables.get(key, null) != value:
 					return false
 			"VAR_NEQ":
 				var key2 = cond.get("key", "")
 				var value2 = cond.get("value", null)
-					if GameState.variables.get(key2, null) == value2:
+				if GameState.variables.get(key2, null) == value2:
 					return false
 	return true
 
