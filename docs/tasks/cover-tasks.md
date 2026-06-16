@@ -2,6 +2,15 @@
 
 > 基于 ISSUE #1 和 `docs/cover-design.md` 拆解
 
+### 📋 美术设计文档产出进度
+
+| 任务 | 设计文档 | 状态 |
+|------|---------|------|
+| TASK-COV-001 封面主视觉 | `art/cover/cover_main_design.md` | ✅ 已完成 |
+| TASK-COV-002 游戏LOGO | `art/cover/cover_logo_design.md` | ✅ 已完成 |
+| TASK-COV-003 Slogan排版 | `art/cover/cover_slogan_design.md` | ✅ 已完成 |
+| TASK-COV-004 应用图标 | `art/cover/cover_icon_design.md` | ✅ 已完成 |
+
 ---
 
 ## TASK-001: 封面主视觉插画设计
