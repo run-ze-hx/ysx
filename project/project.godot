@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="一世仙"
+config/icon="res://assets/art/cover/cover_icon_512.png"
 run/main_scene="res://scenes/BootScene.tscn"
 config/features=PackedStringArray("4.3")
 
@@ -21,6 +22,7 @@ ContentRegistry="*res://scripts/autoload/content_registry.gd"
 RNGService="*res://scripts/autoload/rng_service.gd"
 SaveService="*res://scripts/autoload/save_service.gd"
 EventBus="*res://scripts/autoload/event_bus.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]
 

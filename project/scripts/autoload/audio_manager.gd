@@ -1,0 +1,184 @@
+extends Node
+## 音频管理器 - 全局音频播放控制
+
+## BGM播放器
+var _bgm_player: AudioStreamPlayer = null
+## BGM音量(0~1)
+var bgm_volume: float = 0.5
+## SFX音量(0~1)
+var sfx_volume: float = 0.8
+
+## SFX节点池（同时播放多个音效）
+var _sfx_pool: Array[AudioStreamPlayer] = []
+const SFX_POOL_SIZE: int = 8
+
+## 音效资源缓存
+var _sfx_cache: Dictionary = {}
+## BGM资源缓存
+var _bgm_cache: Dictionary = {}
+
+## 音效路径映射
+const SFX_PATHS: Dictionary = {
+	"card_play": "res://assets/audio/sfx/sfx_card_play.wav",
+	"card_draw": "res://assets/audio/sfx/sfx_card_draw.wav",
+	"attack_hit": "res://assets/audio/sfx/sfx_attack_hit.wav",
+	"shield_block": "res://assets/audio/sfx/sfx_shield_block.wav",
+	"enemy_attack": "res://assets/audio/sfx/sfx_enemy_attack.wav",
+	"victory": "res://assets/audio/sfx/sfx_victory.wav",
+	"defeat": "res://assets/audio/sfx/sfx_defeat.wav",
+	"mana_fail": "res://assets/audio/sfx/sfx_mana_fail.wav",
+	"end_turn": "res://assets/audio/sfx/sfx_end_turn.wav",
+	"turn_start": "res://assets/audio/sfx/sfx_turn_start.wav",
+	"cover_bell": "res://assets/audio/sfx/cover_bell.wav",
+	"cover_sword": "res://assets/audio/sfx/cover_sword.wav",
+}
+
+## BGM路径映射
+const BGM_PATHS: Dictionary = {
+	"cover": "res://assets/audio/bgm/bgm_cover_theme.ogg",
+}
+
+
+func _ready() -> void:
+	# 创建BGM播放器
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.name = "BGMPlayer"
+	_bgm_player.volume_db = linear_to_db(bgm_volume)
+	add_child(_bgm_player)
+
+	# 创建SFX节点池
+	for i in range(SFX_POOL_SIZE):
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
+		player.name = "SFXPlayer_%d" % i
+		player.volume_db = linear_to_db(sfx_volume)
+		add_child(player)
+		_sfx_pool.append(player)
+
+	print("[AudioManager] 音频管理器已初始化")
+
+
+## 播放BGM（支持循环）
+func play_bgm(bgm_id: String) -> void:
+	if not BGM_PATHS.has(bgm_id):
+		push_warning("[AudioManager] 未知BGM: %s" % bgm_id)
+		return
+
+	# 如果正在播放同一首BGM，不重复播放
+	if _bgm_player.playing and _bgm_player.stream != null:
+		var current_path = _bgm_player.stream.resource_path if _bgm_player.stream.resource_path else ""
+		if current_path == BGM_PATHS[bgm_id]:
+			return
+
+	# 加载并播放
+	var stream = _get_bgm_stream(bgm_id)
+	if stream == null:
+		return
+
+	# OGG设置循环
+	if stream is AudioStreamOggVorbis:
+		stream.loop = true
+
+	_bgm_player.stream = stream
+	_bgm_player.volume_db = linear_to_db(bgm_volume)
+	_bgm_player.play()
+	print("[AudioManager] 播放BGM: %s" % bgm_id)
+
+
+## 停止BGM
+func stop_bgm() -> void:
+	if _bgm_player and _bgm_player.playing:
+		_bgm_player.stop()
+
+
+## 淡出BGM
+func fade_out_bgm(duration: float = 1.0) -> void:
+	if not _bgm_player or not _bgm_player.playing:
+		return
+	var tween = create_tween()
+	tween.tween_property(_bgm_player, "volume_db", -40.0, duration)
+	tween.tween_callback(func(): _bgm_player.stop(); _bgm_player.volume_db = linear_to_db(bgm_volume))
+
+
+## 播放音效
+func play_sfx(sfx_id: String) -> void:
+	if not SFX_PATHS.has(sfx_id):
+		push_warning("[AudioManager] 未知音效: %s" % sfx_id)
+		return
+
+	var stream = _get_sfx_stream(sfx_id)
+	if stream == null:
+		return
+
+	# 找一个空闲的播放器
+	var player = _get_idle_sfx_player()
+	if player == null:
+		return
+
+	player.stream = stream
+	player.volume_db = linear_to_db(sfx_volume)
+	player.play()
+
+
+## 获取空闲SFX播放器
+func _get_idle_sfx_player() -> AudioStreamPlayer:
+	for player in _sfx_pool:
+		if not player.playing:
+			return player
+	# 全部在播放时，复用第一个
+	return _sfx_pool[0]
+
+
+## 加载SFX资源（带缓存）
+func _get_sfx_stream(sfx_id: String) -> AudioStream:
+	if _sfx_cache.has(sfx_id):
+		return _sfx_cache[sfx_id]
+
+	var path = SFX_PATHS.get(sfx_id, "")
+	if path.is_empty():
+		return null
+
+	var stream = load(path)
+	if stream == null:
+		push_warning("[AudioManager] 无法加载音效: %s" % path)
+		return null
+
+	_sfx_cache[sfx_id] = stream
+	return stream
+
+
+## 加载BGM资源（带缓存）
+func _get_bgm_stream(bgm_id: String) -> AudioStream:
+	if _bgm_cache.has(bgm_id):
+		return _bgm_cache[bgm_id]
+
+	var path = BGM_PATHS.get(bgm_id, "")
+	if path.is_empty():
+		return null
+
+	var stream = load(path)
+	if stream == null:
+		push_warning("[AudioManager] 无法加载BGM: %s" % path)
+		return null
+
+	_bgm_cache[bgm_id] = stream
+	return stream
+
+
+## 清理缓存
+func clear_caches() -> void:
+	_sfx_cache.clear()
+	_bgm_cache.clear()
+
+
+## 设置BGM音量
+func set_bgm_volume(vol: float) -> void:
+	bgm_volume = clampf(vol, 0.0, 1.0)
+	if _bgm_player:
+		_bgm_player.volume_db = linear_to_db(bgm_volume)
+
+
+## 设置SFX音量
+func set_sfx_volume(vol: float) -> void:
+	sfx_volume = clampf(vol, 0.0, 1.0)
+	for player in _sfx_pool:
+		player.volume_db = linear_to_db(sfx_volume)

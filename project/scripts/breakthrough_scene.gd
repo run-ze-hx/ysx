@@ -9,6 +9,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	_show_message()
+	AudioManager.play_sfx("cover_bell")
 
 
 func _setup_ui() -> void:

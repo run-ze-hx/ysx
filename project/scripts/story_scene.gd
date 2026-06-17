@@ -15,6 +15,7 @@ var full_text: String = ""
 var char_index: int = 0
 var type_timer: float = 0.0
 var type_speed: float = 0.03  # 每字30ms
+var type_tick_counter: int = 0
 
 # 强制事件ID（从外部场景传入）
 var forced_event_id: String = ""
@@ -67,6 +68,7 @@ func _start_event() -> void:
 	
 	EventBus.story_event_started.emit(event_id)
 	current_frame_index = 0
+	type_tick_counter = 0  # 重置打字音效计数器
 	_show_frame()
 
 
@@ -216,6 +218,10 @@ func _process(delta: float) -> void:
 			type_timer -= type_speed
 			char_index += 1
 			text_label.text = full_text.substr(0, char_index)
+			# 每隔几字播放打字音效
+			type_tick_counter += 1
+			if type_tick_counter % 3 == 0:
+				AudioManager.play_sfx("cover_bell")
 		
 		if char_index >= full_text.length():
 			is_typing = false
@@ -260,6 +266,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_choice_selected(effects: Array, next_event_id: String) -> void:
+	AudioManager.play_sfx("cover_sword")
 	for eff in effects:
 		_execute_event_effect(eff)
 	

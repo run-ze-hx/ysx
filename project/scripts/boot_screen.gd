@@ -12,6 +12,8 @@ extends Control
 func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
+	# 播放封面BGM
+	AudioManager.play_bgm("cover")
 
 
 func _setup_ui() -> void:
@@ -39,6 +41,7 @@ func _connect_signals() -> void:
 
 
 func _on_new_game() -> void:
+	AudioManager.play_sfx("cover_sword")
 	print("[BootScene] 开始新游戏")
 	var seed_val: int = RNGService.randi_range(0, 999999)
 	RNGService.reseed(seed_val)

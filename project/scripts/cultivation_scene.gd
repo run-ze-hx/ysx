@@ -16,6 +16,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	_update_status()
+	AudioManager.play_bgm("cover")
 
 
 func _setup_ui() -> void:

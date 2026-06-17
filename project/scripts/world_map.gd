@@ -21,6 +21,8 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	_generate_map()
+	# 世界地图播放封面BGM作为背景音乐
+	AudioManager.play_bgm("cover")
 
 
 func _setup_ui() -> void:

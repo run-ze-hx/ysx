@@ -24,6 +24,14 @@ extends Control
 @onready var enemy_status_label: Label = $EnemyArea/StatusEffectsPanel/StatusLabel
 @onready var player_status_label: Label = $PlayerInfoPanel/PlayerStatusLabel
 
+# -- 特效层 --
+var fx_layer: Control = null
+
+# 特效纹理缓存
+var _hit_textures: Dictionary = {}
+# 伤害数字纹理缓存
+var _damage_number_textures: Dictionary = {}
+
 # -- 战斗状态 --
 var battle_turn: int = 0
 var is_player_turn: bool = false
@@ -68,6 +76,12 @@ func _ready() -> void:
 	_setup_font_sizes()
 	result_panel.visible = false
 	
+	# 停止封面BGM
+	AudioManager.stop_bgm()
+	
+	# 初始化特效层（独立于字体设置，职责分离）
+	_setup_fx_layer()
+	
 	# 从全局状态获取敌人ID并启动战斗
 	if GameState.next_enemy_id != "":
 		start_battle(GameState.next_enemy_id)
@@ -82,6 +96,178 @@ func _setup_font_sizes() -> void:
 	elixir_btn.add_theme_font_size_override("font_size", 16)
 	result_title.add_theme_font_size_override("font_size", 28)
 	result_details.add_theme_font_size_override("font_size", 16)
+
+
+## 初始化特效层
+func _setup_fx_layer() -> void:
+	fx_layer = Control.new()
+	fx_layer.name = "FxLayer"
+	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fx_layer)
+	# 确保特效层在最上层
+	fx_layer.z_index = 100
+	
+	# 预加载命中特效纹理
+	var textures: Dictionary = {
+		"fire": "res://assets/art/effect/hit_fire.png",
+		"ice": "res://assets/art/effect/hit_ice.png",
+		"lightning": "res://assets/art/effect/hit_lightning.png",
+		"normal": "res://assets/art/effect/hit_normal.png",
+		"shield": "res://assets/art/effect/shield_gain.png",
+		"flash": "res://assets/art/effect/damage_flash.png",
+	}
+	for key: String in textures:
+		var tex: Texture2D = load(textures[key])
+		if tex:
+			_hit_textures[key] = tex
+		else:
+			push_warning("[BattleScene] 无法加载特效纹理: %s" % textures[key])
+	
+	# 预加载伤害数字纹理
+	var dmg_num_textures: Dictionary = {
+		"red": "res://assets/art/effect/damage_number_red.png",
+		"gold": "res://assets/art/effect/damage_number_gold.png",
+		"blue": "res://assets/art/effect/damage_number_blue.png",
+		"green": "res://assets/art/effect/damage_number_green.png",
+	}
+	for key: String in dmg_num_textures:
+		var tex2: Texture2D = load(dmg_num_textures[key])
+		if tex2:
+			_damage_number_textures[key] = tex2
+		else:
+			push_warning("[BattleScene] 无法加载伤害数字纹理: %s" % dmg_num_textures[key])
+
+
+## 在敌人位置显示命中特效
+func _show_hit_effect(damage_type: String) -> void:
+	var key = "normal"
+	match damage_type:
+		"fire": key = "fire"
+		"ice": key = "ice"
+		"lightning": key = "lightning"
+		_: key = "normal"
+	
+	if not _hit_textures.has(key):
+		return
+	
+	var tex_rect = TextureRect.new()
+	tex_rect.texture = _hit_textures[key]
+	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tex_rect.custom_minimum_size = Vector2(120, 120)
+	tex_rect.modulate.a = 0.0
+	# 定位到敌人立绘中心
+	var enemy_pos = enemy_sprite.global_position
+	tex_rect.global_position = Vector2(
+		enemy_pos.x + enemy_sprite.size.x * 0.5 - 60,
+		enemy_pos.y + enemy_sprite.size.y * 0.5 - 60
+	)
+	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(tex_rect)
+	
+	# 淡入淡出动画
+	var tween = create_tween()
+	tween.tween_property(tex_rect, "modulate:a", 0.9, 0.1)
+	tween.tween_interval(0.15)
+	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(tex_rect.queue_free)
+
+
+## 在玩家位置显示受伤闪烁
+func _show_damage_flash() -> void:
+	if not _hit_textures.has("flash"):
+		return
+	var tex_rect = TextureRect.new()
+	tex_rect.texture = _hit_textures["flash"]
+	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tex_rect.custom_minimum_size = Vector2(240, 85)
+	tex_rect.modulate.a = 0.0
+	var panel_pos = $PlayerInfoPanel.global_position
+	tex_rect.global_position = panel_pos
+	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(tex_rect)
+	
+	var tween = create_tween()
+	tween.tween_property(tex_rect, "modulate:a", 0.7, 0.08)
+	tween.tween_interval(0.1)
+	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.2)
+	tween.tween_callback(tex_rect.queue_free)
+
+
+## 在玩家位置显示护盾获得特效
+func _show_shield_effect() -> void:
+	if not _hit_textures.has("shield"):
+		return
+	var tex_rect = TextureRect.new()
+	tex_rect.texture = _hit_textures["shield"]
+	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tex_rect.custom_minimum_size = Vector2(100, 100)
+	tex_rect.modulate.a = 0.0
+	var panel_pos = $PlayerInfoPanel.global_position
+	tex_rect.global_position = Vector2(panel_pos.x + 70, panel_pos.y - 20)
+	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(tex_rect)
+	
+	var tween = create_tween()
+	tween.tween_property(tex_rect, "modulate:a", 0.8, 0.1)
+	tween.tween_interval(0.2)
+	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(tex_rect.queue_free)
+
+
+## 显示伤害数字飘字
+func _show_damage_number(amount: int, target: String = "enemy", damage_type: String = "normal") -> void:
+	if amount <= 0:
+		return
+	var color_key = "red"
+	match damage_type:
+		"fire": color_key = "red"
+		"ice": color_key = "blue"
+		"lightning": color_key = "gold"
+		"heal": color_key = "green"
+		_: color_key = "red"
+	
+	if not _damage_number_textures.has(color_key):
+		return
+	
+	var tex_rect = TextureRect.new()
+	tex_rect.texture = _damage_number_textures[color_key]
+	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	tex_rect.custom_minimum_size = Vector2(40, 20)
+	tex_rect.modulate.a = 0.0
+	
+	var base_pos: Vector2
+	if target == "enemy":
+		base_pos = enemy_sprite.global_position
+		base_pos.x += enemy_sprite.size.x * 0.5 - 20
+		base_pos.y -= 10
+	else:
+		base_pos = $PlayerInfoPanel.global_position
+		base_pos.x += 70
+		base_pos.y -= 10
+	tex_rect.global_position = base_pos
+	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(tex_rect)
+	
+	# 在纹理上叠加数字标签，让玩家看到具体数值
+	var num_label = Label.new()
+	num_label.text = str(amount)
+	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	num_label.size = tex_rect.custom_minimum_size
+	num_label.add_theme_font_size_override("font_size", 16)
+	num_label.add_theme_color_override("font_color", Color.WHITE)
+	num_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	num_label.add_theme_constant_override("outline_size", 3)
+	tex_rect.add_child(num_label)
+	
+	# 飘字动画：淡入上移 → 停留 → 淡出
+	var tween = create_tween()
+	tween.tween_property(tex_rect, "modulate:a", 1.0, 0.1)
+	tween.tween_property(tex_rect, "global_position:y", base_pos.y - 30, 0.4)
+	tween.tween_interval(0.2)
+	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(tex_rect.queue_free)
 
 
 func _connect_signals() -> void:
@@ -150,6 +336,9 @@ func _start_player_turn() -> void:
 	player_block = 0  # 护盾回合开始重置
 	first_hit_reduced = false  # 重置五行旗标记
 	
+	# 回合开始音效
+	AudioManager.play_sfx("turn_start")
+	
 	# 确保关键按钮可用
 	end_turn_btn.disabled = false
 	end_turn_btn.visible = true
@@ -201,6 +390,7 @@ func _draw_card() -> void:
 	var card_id = draw_pile.pop_front()
 	hand.append(card_id)
 	_add_card_to_ui(card_id)
+	AudioManager.play_sfx("card_draw")
 
 
 func _add_card_to_ui(card_id: String) -> void:
@@ -251,6 +441,7 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	var cost = card_data.get("cost", 0)
 	if cost > current_mana:
 		_log("[color=red]真元不足！需要 %d，当前 %d[/color]" % [cost, current_mana])
+		AudioManager.play_sfx("mana_fail")
 		return
 	
 	# 消耗真元
@@ -261,6 +452,7 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	
 	_log("打出 [color=white]%s[/color] (-%d真元)" % [card_data.get("name", ""), cost])
 	EventBus.card_played.emit(card_id)
+	AudioManager.play_sfx("card_play")
 	
 	# 移出手牌
 	hand.erase(card_id)
@@ -308,11 +500,16 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				if enemy_block > 0:
 					_log("  [color=blue]破盾 %d[/color]" % (total_amount - actual))
 				EventBus.damage_dealt.emit("enemy", actual, eff.get("damage_type", "normal"))
+				AudioManager.play_sfx("attack_hit")
+				_show_hit_effect(eff.get("damage_type", "normal"))
+				_show_damage_number(actual, "enemy", eff.get("damage_type", "normal"))
 		"BLOCK":
 			if target == "SELF":
 				player_block += amount
 				_log("  获得 [color=blue]%d 护盾[/color]" % amount)
 				EventBus.block_gained.emit("player", amount)
+				AudioManager.play_sfx("shield_block")
+				_show_shield_effect()
 		"DRAW":
 			if target == "SELF":
 				for _i in range(amount):
@@ -321,6 +518,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "SELF":
 				player_hp_battle = min(player_max_hp_battle, player_hp_battle + amount)
 				_log("  恢复 [color=green]%d HP[/color]" % amount)
+				_show_damage_number(amount, "player", "heal")
 		"ADD_MANA":
 			if target == "SELF":
 				current_mana += amount
@@ -456,6 +654,7 @@ func _on_end_turn() -> void:
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	elixir_btn.disabled = true
+	AudioManager.play_sfx("end_turn")
 	
 	# 弃掉手牌
 	for card_id in hand:
@@ -545,10 +744,14 @@ func _execute_enemy_intent() -> void:
 			if player_block > 0 and actual == 0:
 				_log("[color=blue]护盾吸收了全部伤害[/color]")
 			EventBus.damage_dealt.emit("player", actual, "normal")
+			AudioManager.play_sfx("enemy_attack")
+			_show_damage_flash()
+			_show_damage_number(actual, "player", "normal")
 		"DEFEND":
 			enemy_block += amount
 			_log("%s [color=blue]防御 +%d 护盾[/color]" % [enemy_data.get("name", "敌人"), amount])
 			EventBus.block_gained.emit("enemy", amount)
+			AudioManager.play_sfx("shield_block")
 		"BUFF":
 			# 简化：增加力量状态
 			_apply_status("ENEMY", "strength", amount)
@@ -563,6 +766,9 @@ func _execute_enemy_intent() -> void:
 			player_block = max(0, player_block - total_cast)
 			player_hp_battle -= actual
 			_log("%s 施法造成 [color=purple]%d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
+			AudioManager.play_sfx("enemy_attack")
+			_show_damage_flash()
+			_show_damage_number(actual, "player", "normal")
 		"UNKNOWN":
 			_log("%s 的意图不明..." % enemy_data.get("name", "敌人"))
 			# 未知意图也有概率攻击
@@ -587,6 +793,7 @@ func _on_battle_victory() -> void:
 	end_turn_btn.disabled = true
 	_log("[color=gold]★ 战斗胜利！★[/color]")
 	EventBus.battle_ended.emit(true, enemy_id)
+	AudioManager.play_sfx("victory")
 	
 	# 计算掉落
 	var drops = RNGService.roll_drops(enemy_data.get("drop_table", {}))
@@ -645,6 +852,7 @@ func _on_battle_defeat() -> void:
 	end_turn_btn.disabled = true
 	_log("[color=red]✖ 战斗失败！✖[/color]")
 	EventBus.battle_ended.emit(false, enemy_id)
+	AudioManager.play_sfx("defeat")
 	
 	# 进入逃走判定
 	var is_boss = enemy_data.get("tags", []).has("boss")
@@ -1028,6 +1236,7 @@ func _execute_battle_elixir_effect(eff: Dictionary) -> void:
 		"HEAL":
 			player_hp_battle = min(player_max_hp_battle, player_hp_battle + amount)
 			_log("  恢复 [color=green]%d HP[/color]" % amount)
+			_show_damage_number(amount, "player", "heal")
 		"BLOCK":
 			player_block += amount
 			_log("  获得 [color=blue]%d 护盾[/color]" % amount)

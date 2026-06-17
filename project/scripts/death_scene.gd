@@ -8,6 +8,7 @@ extends Control
 func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
+	AudioManager.play_sfx("defeat")
 	_show_epitaph()
 
 
