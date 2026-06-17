@@ -1,7 +1,8 @@
 # 一世仙 - CNB 云原生构建配置
 # 角色流水线：项目经理拆任务 → 各专业角色产出 → 资产整合师装配 → 代码评审/测试把关
+# 美术设计师/配乐编导师：GPU 节点 + ComfyUI 镜像，启动后 NPC 自主调用 ComfyUI API 生成资产
 
-# NPC 通用流水线模板
+# NPC 通用流水线模板（无需 GPU 的角色）
 .npc: &npc
   - docker:
       image: ${CNB_DOCKER_REGISTRY}/${CNB_NPC_SLUG_LOWERCASE}:latest
@@ -19,33 +20,87 @@
 剧本写作师:
   issue.comment@npc: *npc
 
-# 美术设计师：响应 Issue（视觉设计、AI生成提示词）— 使用 LTX-auto-MV GPU 镜像
+# 美术设计师：GPU + ComfyUI 镜像，先启动 ComfyUI 再执行 NPC
 .npc-art: &npc-art
   - runner:
       tags: cnb:arch:amd64:gpu
     docker:
       image: docker.cnb.cool/fuliai/comfyui_base/comfyui_cnb:v1.2
     stages:
+      - name: 启动 ComfyUI 服务
+        script: |
+          # 检查 ComfyUI 是否已运行
+          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
+          if [ $? -ne 0 ]; then
+            echo "ComfyUI 未运行，正在启动..."
+            cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
+            nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
+            echo "等待 ComfyUI 启动..."
+            for i in $(seq 1 180); do
+              if curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
+                echo "ComfyUI 启动成功（${i}s）！"
+                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null
+                break
+              fi
+              if [ $i -eq 180 ]; then
+                echo "⚠️ ComfyUI 启动超时（180s），NPC 将在没有 ComfyUI 的情况下运行"
+              fi
+              sleep 1
+            done
+          else
+            echo "ComfyUI 已在运行"
+          fi
       - name: npc go
         type: npc:go
 美术设计师:
   issue.comment@npc: *npc-art
 
-# 配乐编导师：响应 Issue（编导文档、SongGeneration提示词）— 使用 SongGeneration GPU 镜像
+# 配乐编导师：GPU + SongGeneration 镜像，先启动 ComfyUI 再执行 NPC
 .npc-music: &npc-music
   - runner:
       tags: cnb:arch:amd64:gpu
     docker:
       image: docker.cnb.cool/examples/ecosystem/ai-devel/tencent-song-generation-comfyui:v2.1
     stages:
+      - name: 启动 ComfyUI 服务
+        script: |
+          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
+          if [ $? -ne 0 ]; then
+            echo "ComfyUI 未运行，正在启动..."
+            cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
+            nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
+            echo "等待 ComfyUI 启动..."
+            for i in $(seq 1 180); do
+              if curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
+                echo "ComfyUI 启动成功（${i}s）！"
+                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null
+                break
+              fi
+              if [ $i -eq 180 ]; then
+                echo "⚠️ ComfyUI 启动超时（180s），NPC 将在没有 ComfyUI 的情况下运行"
+              fi
+              sleep 1
+            done
+          else
+            echo "ComfyUI 已在运行"
+          fi
       - name: npc go
         type: npc:go
 配乐编导师:
   issue.comment@npc: *npc-music
 
-# 旁白配音师：响应 Issue（配音脚本、TTS参数）
+# 旁白配音师：安装 edge-tts 后执行 NPC
 旁白配音师:
-  issue.comment@npc: *npc
+  issue.comment@npc:
+    - docker:
+        image: ${CNB_DOCKER_REGISTRY}/${CNB_NPC_SLUG_LOWERCASE}:latest
+      stages:
+        - name: 安装 TTS 工具
+          script: |
+            pip install edge-tts 2>/dev/null || pip3 install edge-tts 2>/dev/null || true
+            which edge-tts && echo "edge-tts 已就绪" || echo "edge-tts 安装失败，NPC 将使用替代方案"
+        - name: npc go
+          type: npc:go
 
 # 资产整合师：响应 Issue + PR（装配资源、编写数据文件）
 资产整合师:
