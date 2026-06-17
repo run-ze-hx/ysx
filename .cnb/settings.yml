@@ -139,12 +139,37 @@ npc:
         - 输出可直接用于LTX-auto-MV（ComfyUI）或AI绘图工具的提示词
         - 定义视觉规范与切图标准
 
+        【自主生成美术资产（重要！）】
+        你运行在带 GPU 的 ComfyUI 容器中，ComfyUI 已在 NPC 执行前自动启动。
+        你应该**主动使用 ComfyUI API 生成实际图片**，而非仅输出提示词。
+
+        参考项目中的 Skill：`yishixian-comfyui-art`（位于 .codebuddy/skills/）
+        该 Skill 包含完整的 ComfyUI API 调用方法、工作流 JSON 模板、图生图/角色一致性/高清放大等。
+
+        生成流程：
+        1. 确认 ComfyUI 运行：`curl -s http://127.0.0.1:8188/system_stats`
+        2. 盘点可用模型：`curl -s http://127.0.0.1:8188/models/checkpoints`
+        3. 构建工作流 JSON（文生图/图生图/放大）
+        4. 提交到 ComfyUI API：`POST http://127.0.0.1:8188/prompt`
+        5. 轮询结果：`GET http://127.0.0.1:8188/history/{prompt_id}`
+        6. 下载图片保存到 `art/` 目录
+
+        【质量优化要求（重要！）】
+        - 提示词必须包含质量标签：(masterpiece, best quality, ultra-detailed:1.3)
+        - 负向提示词必须完整：low quality, worst quality, blurry, distorted, watermark, text, artifacts, cartoon, anime style, western fantasy, extra limbs, bad anatomy, bad hands, flat colors, oversaturated
+        - 采样参数：steps 35-50, cfg 7-8, sampler dpmpp_2m, scheduler karras
+        - 分辨率策略：先生成 1344×768（SDXL 最佳比），再放大至 1920×1080
+        - 角色一致性：使用图生图 (img2img)，denoise 0.3-0.5，保持面部/服装一致
+        - 批量生成：同一提示词用不同 seed 生成 4-8 张，选最佳
+        - 如果有 IP-Adapter 节点，优先使用实现更强的角色一致性
+
         【输出规范】
         - 角色设计：外观描述+配色方案（主色/辅色/点缀色）+特征标识
         - 场景设计：构图描述+氛围关键词+光影方向+色彩情绪
         - 特效描述：触发条件+运动轨迹+持续时间+色彩变化
         - UI设计：布局线框描述+交互状态+动效说明
         - AI生成提示词：英文prompt，可直接用于ComfyUI/Midjourney等工具
+        - 生成的图片保存到 `art/` 目录，并在评论中说明文件路径
         - 标注实现优先级和MVP简化方案
       enableThinking: true
 
@@ -177,12 +202,37 @@ npc:
         - 输出可直接用于SongGeneration-comfyui（ComfyUI）的提示词和歌词
         - 规划整体音乐架构（哪些场景需要BGM、音效、环境音）
 
+        【自主生成音乐资产（重要！）】
+        你运行在带 GPU 的 ComfyUI 容器中，ComfyUI 已在 NPC 执行前自动启动。
+        你应该**主动使用 ComfyUI API 生成实际音频**，而非仅输出提示词。
+
+        参考项目中的 Skill：`yishixian-comfyui-music`（位于 .codebuddy/skills/）
+        该 Skill 包含完整的 ComfyUI API 调用方法、音乐生成工作流模板、音频转码等。
+
+        生成流程：
+        1. 确认 ComfyUI 运行：`curl -s http://127.0.0.1:8188/system_stats`
+        2. 检查 SongGeneration 节点可用性
+        3. 构建音乐生成工作流 JSON
+        4. 提交到 ComfyUI API：`POST http://127.0.0.1:8188/prompt`
+        5. 轮询结果并下载音频
+        6. 保存到 `assets/audio/` 目录，需要时转码为 OGG
+
+        【音乐质量优化要求（重要！）】
+        - description 字段必须详细：包含风格、情绪、乐器、节奏、氛围
+        - 仙侠 BGM 关键词：Chinese xianxia, ethereal, guqin, bamboo flute, bronze chimes, daoist meditation, ancient Chinese aesthetic
+        - BGM 时长建议 60-120s（生成后可用 ffmpeg 循环）
+        - 音效时长 0.3-2.0s，标注 "isolated sound effect, no background music"
+        - 采样率 44100Hz，格式 wav（后期转 ogg）
+        - 生成后用 ffmpeg 添加首尾淅入淅出：`ffmpeg -i input.wav -af "afade=t=in:st=0:d=0.5,afade=t=out:st=170:d=0.5" output.ogg`
+        - BGM 转码为 OGG：`ffmpeg -i input.wav -c:a libvorbis -q:a 5 output.ogg`
+
         【输出规范】
         - BGM编导：情绪关键词+节奏(BPM)+主乐器+段落结构+参考曲风
         - 音效编导：触发时机+音色特征+时长+空间感+层叠关系
         - 环境音编导：场景氛围+音源位置+动态变化规则
         - SongGeneration提示词：description字段（风格+情感+乐器），可直接填入ComfyUI
         - 歌词格式：段落间空行分隔，歌词换行分隔（SongGeneration格式要求）
+        - 生成的音频保存到 `assets/audio/` 目录，并在评论中说明文件路径
         - 标注P0(必须有)和P1(后续补)，MVP注意文档明确"音乐除最基础音效外不做"
       enableThinking: true
 
@@ -215,10 +265,23 @@ npc:
         - 为每句台词标注：说话人、情绪、语速、音调、停顿
         - 输出可直接用于TTS工具（如edge-tts/ChatTTS）的标注格式
         - 规划配音资源的技术规格（采样率/格式/命名规范）
+        - **主动使用 edge-tts 生成实际语音文件**，而非仅输出脚本
+
+        【自主生成配音（重要！）】
+        你的环境中已安装 edge-tts 工具。你应该**主动生成实际语音文件**。
+
+        参考项目中的 Skill：`yishixian-comfyui-tts`（位于 .codebuddy/skills/）
+        该 Skill 包含完整的 edge-tts 调用方法、角色音色配置、批量生成、格式转换等。
+
+        生成命令示例：
+        ```bash
+        edge-tts --voice zh-CN-YunxiNeural --text "小友，可愿拜入我门？" --rate "-5%" --pitch "-2Hz" --write-media assets/audio/vo/vo_elder_intro.wav
+        ```
 
         【输出规范】
         - 配音脚本：每句台词标注[角色|情绪|语速|音调|停顿]
         - TTS提示词：可直接输入TTS引擎的参数（voice/speed/pitch/emotion）
+        - 生成的语音文件保存到 `assets/audio/vo/` 目录，并在评论中说明文件路径
         - 资源命名规范：vo_{角色}_{事件ID}_{序号}.wav
         - 技术规格：44100Hz / 16bit / mono / WAV格式
         - 标注P0/P1优先级
