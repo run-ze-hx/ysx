@@ -30,8 +30,7 @@
       - name: 启动 ComfyUI 服务
         script: |
           # 检查 ComfyUI 是否已运行
-          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
-          if [ $? -ne 0 ]; then
+          if ! curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
             echo "ComfyUI 未运行，正在启动..."
             cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
             nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
@@ -64,8 +63,7 @@
     stages:
       - name: 启动 ComfyUI 服务
         script: |
-          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
-          if [ $? -ne 0 ]; then
+          if ! curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
             echo "ComfyUI 未运行，正在启动..."
             cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
             nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
