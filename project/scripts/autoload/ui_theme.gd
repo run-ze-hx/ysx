@@ -50,46 +50,27 @@ func _load_button_textures() -> void:
 
 ## 获取主按钮 StyleBox（使用纹理）
 func get_primary_button_style() -> StyleBoxTexture:
-	return _make_button_style("primary_normal", "primary_hover", "primary_pressed", "primary_disabled")
+	return _make_tex_style("primary_normal")
 
 
 ## 获取次按钮 StyleBox
 func get_secondary_button_style() -> StyleBoxTexture:
-	return _make_button_style("secondary_normal", "secondary_hover", "secondary_pressed", "secondary_disabled")
+	return _make_tex_style("secondary_normal")
 
 
 ## 获取危险按钮 StyleBox
 func get_danger_button_style() -> StyleBoxTexture:
-	return _make_button_style("danger_normal", "danger_hover", "danger_normal", "danger_normal")
+	return _make_tex_style("danger_normal")
 
 
 ## 获取大型按钮 StyleBox
 func get_large_button_style() -> StyleBoxTexture:
-	return _make_button_style("large_normal", "large_hover", "large_normal", "large_normal")
+	return _make_tex_style("large_normal")
 
 
 ## 获取小型按钮 StyleBox
 func get_small_button_style() -> StyleBoxTexture:
-	return _make_button_style("small_normal", "small_hover", "small_normal", "small_normal")
-
-
-func _make_button_style(
-		normal_key: String, hover_key: String,
-		pressed_key: String, disabled_key: String) -> StyleBoxTexture:
-	var style := StyleBoxTexture.new()
-	if btn_textures.has(normal_key):
-		style.texture = btn_textures[normal_key]
-	# 九宫格切分：让按钮纹理可拉伸
-	style.texture_margin_left = 12
-	style.texture_margin_right = 12
-	style.texture_margin_top = 10
-	style.texture_margin_bottom = 10
-	style.expand_margin_left = 4
-	style.expand_margin_right = 4
-	style.expand_margin_top = 2
-	style.expand_margin_bottom = 2
-	style.modulate_color = Color.WHITE
-	return style
+	return _make_tex_style("small_normal")
 
 
 ## 为指定按钮应用主按钮样式
@@ -178,6 +159,7 @@ func _make_tex_style(key: String) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	if btn_textures.has(key):
 		style.texture = btn_textures[key]
+	# 九宫格切分：让按钮纹理可拉伸
 	style.texture_margin_left = 12
 	style.texture_margin_right = 12
 	style.texture_margin_top = 10
@@ -186,4 +168,5 @@ func _make_tex_style(key: String) -> StyleBoxTexture:
 	style.expand_margin_right = 4
 	style.expand_margin_top = 2
 	style.expand_margin_bottom = 2
+	style.modulate_color = Color.WHITE
 	return style
