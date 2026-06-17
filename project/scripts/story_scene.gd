@@ -248,6 +248,7 @@ func _show_frame_controls() -> void:
 			var btn = Button.new()
 			btn.text = choice.get("text", "???")
 			btn.add_theme_font_size_override("font_size", 16)
+			UITheme.style_as_secondary(btn)
 			var effects = choice.get("effects", [])
 			var next_event = choice.get("next_event_id", "")
 			btn.pressed.connect(_on_choice_selected.bind(effects, next_event))

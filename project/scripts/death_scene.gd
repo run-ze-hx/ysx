@@ -17,6 +17,7 @@ func _setup_ui() -> void:
 	epitaph_label.add_theme_color_override("font_color", Color(0.8, 0.3, 0.3, 1))
 	summary_label.add_theme_font_size_override("font_size", 16)
 	summary_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7, 1))
+	UITheme.style_as_primary(restart_btn)
 	restart_btn.add_theme_font_size_override("font_size", 20)
 
 

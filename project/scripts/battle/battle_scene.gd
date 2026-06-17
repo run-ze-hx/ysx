@@ -92,8 +92,11 @@ func _setup_font_sizes() -> void:
 	turn_label.add_theme_font_size_override("font_size", 16)
 	enemy_name_label.add_theme_font_size_override("font_size", 22)
 	enemy_intent_label.add_theme_font_size_override("font_size", 18)
+	UITheme.style_as_large(end_turn_btn)
 	end_turn_btn.add_theme_font_size_override("font_size", 20)
+	UITheme.style_as_small(elixir_btn)
 	elixir_btn.add_theme_font_size_override("font_size", 16)
+	UITheme.style_as_primary(continue_btn)
 	result_title.add_theme_font_size_override("font_size", 28)
 	result_details.add_theme_font_size_override("font_size", 16)
 
@@ -1090,6 +1093,7 @@ func _refresh_active_skill_buttons() -> void:
 		btn.custom_minimum_size = Vector2(100, 40)
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
+		UITheme.style_as_small(btn)
 		btn.disabled = on_cooldown or not is_player_turn
 		if on_cooldown:
 			btn.modulate.a = 0.5
@@ -1161,6 +1165,7 @@ func _refresh_spirit_skill_button() -> void:
 	btn.custom_minimum_size = Vector2(100, 40)
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0))
+	UITheme.style_as_small(btn)
 	btn.disabled = on_cooldown
 	if on_cooldown:
 		btn.modulate.a = 0.5
