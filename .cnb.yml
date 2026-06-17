@@ -30,8 +30,7 @@
       - name: 启动 ComfyUI 服务
         script: |
           # 检查 ComfyUI 是否已运行
-          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
-          if [ $? -ne 0 ]; then
+          if ! curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
             echo "ComfyUI 未运行，正在启动..."
             cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
             nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
@@ -39,7 +38,7 @@
             for i in $(seq 1 180); do
               if curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
                 echo "ComfyUI 启动成功（${i}s）！"
-                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null
+                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null || true
                 break
               fi
               if [ $i -eq 180 ]; then
@@ -64,8 +63,7 @@
     stages:
       - name: 启动 ComfyUI 服务
         script: |
-          curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1
-          if [ $? -ne 0 ]; then
+          if ! curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
             echo "ComfyUI 未运行，正在启动..."
             cd /opt/ComfyUI 2>/dev/null || cd /app/ComfyUI 2>/dev/null || cd /ComfyUI 2>/dev/null
             nohup python main.py --listen 0.0.0.0 --port 8188 --gpu-only > /tmp/comfyui.log 2>&1 &
@@ -73,7 +71,7 @@
             for i in $(seq 1 180); do
               if curl -s http://127.0.0.1:8188/system_stats > /dev/null 2>&1; then
                 echo "ComfyUI 启动成功（${i}s）！"
-                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null
+                curl -s http://127.0.0.1:8188/system_stats | python3 -c "import json,sys; d=json.load(sys.stdin); print(f'GPU: {d[\"devices\"][0][\"name\"]}, VRAM: {d[\"devices\"][0][\"vram_total\"]//1024//1024//1024}GB')" 2>/dev/null || true
                 break
               fi
               if [ $i -eq 180 ]; then
