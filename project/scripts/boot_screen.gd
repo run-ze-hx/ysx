@@ -25,8 +25,12 @@ func _setup_ui() -> void:
 	version_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5, 1))
 	
 	# 按钮样式
-	for btn in [new_game_btn, continue_btn, quit_btn]:
-		btn.add_theme_font_size_override("font_size", 20)
+	UITheme.style_as_primary(new_game_btn)
+	new_game_btn.add_theme_font_size_override("font_size", 20)
+	UITheme.style_as_secondary(continue_btn)
+	continue_btn.add_theme_font_size_override("font_size", 20)
+	UITheme.style_as_danger(quit_btn)
+	quit_btn.add_theme_font_size_override("font_size", 20)
 	
 	# 继续按钮状态
 	continue_btn.disabled = not SaveService.has_save()

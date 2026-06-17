@@ -17,6 +17,7 @@ func _setup_ui() -> void:
 	title_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3, 1))
 	message_label.add_theme_font_size_override("font_size", 16)
 	message_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 1))
+	UITheme.style_as_primary(back_btn)
 	back_btn.add_theme_font_size_override("font_size", 18)
 
 

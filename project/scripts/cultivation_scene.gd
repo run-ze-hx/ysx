@@ -22,6 +22,10 @@ func _ready() -> void:
 func _setup_ui() -> void:
 	title_label.add_theme_font_size_override("font_size", 24)
 	action_label.add_theme_font_size_override("font_size", 18)
+	UITheme.style_as_primary(upgrade_tech_btn)
+	UITheme.style_as_primary(equip_relic_btn)
+	UITheme.style_as_primary(use_elixir_btn)
+	UITheme.style_as_secondary(back_btn)
 	for btn in [upgrade_tech_btn, equip_relic_btn, use_elixir_btn, back_btn]:
 		btn.add_theme_font_size_override("font_size", 14)
 
@@ -151,6 +155,7 @@ func _setup_tech_upgrade_buttons() -> void:
 			tech.get("name", "?"), current_level, current_level + 1, cost
 		]
 		btn.add_theme_font_size_override("font_size", 14)
+		UITheme.style_as_small(btn)
 		if GameState.lingqi < cost:
 			btn.disabled = true
 			btn.modulate.a = 0.5
@@ -233,6 +238,7 @@ func _on_use_elixir() -> void:
 		var btn = Button.new()
 		btn.text = "使用 %s" % name
 		btn.add_theme_font_size_override("font_size", 12)
+		UITheme.style_as_small(btn)
 		btn.pressed.connect(_do_use_elixir.bind(i))
 		var parent = detail_label.get_parent()
 		parent.add_child(btn)

@@ -1,0 +1,7 @@
+; GDScript theme resource for "一世仙" game
+; Xianxia-style UI theme with ink-purple panels and golden accents
+
+[gd_resource type="Theme" format=3]
+
+; Button styles are set programmatically in ui_theme.gd autoload
+; This .tres file serves as the theme container

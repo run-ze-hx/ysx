@@ -23,6 +23,7 @@ RNGService="*res://scripts/autoload/rng_service.gd"
 SaveService="*res://scripts/autoload/save_service.gd"
 EventBus="*res://scripts/autoload/event_bus.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+UITheme="*res://scripts/autoload/ui_theme.gd"
 
 [display]
 
