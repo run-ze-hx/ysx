@@ -1,30 +1,31 @@
 extends Control
-## 战斗场景核心控制器 - 杀戮尖塔风格
-## 敌人在右上，玩家信息左下，卡牌弧形排列在底部
+## 战斗场景核心控制器 - 横向对决风格
+## 主角左+敌人右同一水平线，HP条在头上右侧显示数值，横向卡牌排列
 
 # -- UI引用 --
 @onready var turn_label: Label = $TurnLabel
-@onready var player_hp_label: Label = $PlayerInfoPanel/PlayerHPLabel
-@onready var player_mana_label: Label = $PlayerInfoPanel/PlayerManaLabel
-@onready var player_block_label: Label = $PlayerInfoPanel/PlayerBlockLabel
-@onready var draw_pile_label: Label = $DrawPileLabel
-@onready var discard_pile_label: Label = $DiscardPileLabel
+@onready var player_hp_bar: ProgressBar = $BattleArea/PlayerSection/PlayerHPBar
+@onready var player_hp_text: Label = $BattleArea/PlayerSection/PlayerHPText
+@onready var player_sprite: TextureRect = $BattleArea/PlayerSection/PlayerSprite
+@onready var player_status_label: Label = $BattleArea/PlayerSection/PlayerStatusLabel
+@onready var player_mana_label: Label = $CardArea/PlayerInfoPanel/PlayerManaLabel
+@onready var player_block_label: Label = $CardArea/PlayerInfoPanel/PlayerBlockLabel
+@onready var draw_pile_label: Label = $CardArea/DrawPileLabel
+@onready var discard_pile_label: Label = $CardArea/DiscardPileLabel
 @onready var background_rect: TextureRect = $Background
-@onready var enemy_name_label: Label = $EnemyArea/EnemyNameLabel
-@onready var enemy_hp_bar: ProgressBar = $EnemyArea/EnemyHPBar
-@onready var enemy_hp_text: Label = $EnemyArea/EnemyHPText
-@onready var enemy_intent_label: Label = $EnemyArea/EnemyIntentLabel
-@onready var enemy_sprite: TextureRect = $EnemyArea/EnemySprite
-@onready var hand_container: Control = $HandArea/HandContainer
-@onready var end_turn_btn: Button = $EndTurnButton
-@onready var battle_log: RichTextLabel = $BattleLog
+@onready var enemy_name_label: Label = $BattleArea/EnemySection/EnemyNameLabel
+@onready var enemy_hp_bar: ProgressBar = $BattleArea/EnemySection/EnemyHPBar
+@onready var enemy_hp_text: Label = $BattleArea/EnemySection/EnemyHPText
+@onready var enemy_sprite: TextureRect = $BattleArea/EnemySection/EnemySprite
+@onready var enemy_status_label: Label = $BattleArea/EnemySection/EnemyStatusLabel
+@onready var hand_container: HBoxContainer = $CardArea/HandContainer
+@onready var end_turn_btn: Button = $CardArea/EndTurnButton
+@onready var battle_log: RichTextLabel = $CardArea/BattleLog
 @onready var result_panel: Panel = $ResultPanel
 @onready var result_title: Label = $ResultPanel/ResultTitle
 @onready var result_details: Label = $ResultPanel/ResultDetails
 @onready var continue_btn: Button = $ResultPanel/ContinueBtn
-@onready var elixir_btn: Button = $ElixirButton
-@onready var enemy_status_label: Label = $EnemyArea/StatusEffectsPanel/StatusLabel
-@onready var player_status_label: Label = $PlayerInfoPanel/PlayerStatusLabel
+@onready var elixir_btn: Button = $CardArea/ElixirButton
 
 # -- 特效层 --
 var fx_layer: Control = null
@@ -74,26 +75,23 @@ var current_battle_node_type: String = ""
 # -- 卡牌UI节点缓存 --
 var card_ui_nodes: Array[Control] = []
 
-# -- 卡牌弧形基准位置 --
-var _card_base_pos: Dictionary = {}  # card -> Vector2 (position)
-var _card_base_rot: Dictionary = {}  # card -> float (rotation)
-
-# -- 突击打断标记：本回合敌人效果意图是否被打断 --
+# -- 突击打断标记 --
 var _assault_interrupted: bool = false
 
-# -- 弧形参数 --
-const CARD_W: float = 234.0
-const CARD_H: float = 324.0
-const ARC_MAX_ANGLE: float = 25.0  # 边缘卡牌最大旋转角度
-const ARC_LIFT: float = 80.0      # 弧形高度（边缘卡牌比中心高多少）
+# -- 卡牌尺寸（横向布局用较小卡牌） --
+const CARD_W: float = 130.0
+const CARD_H: float = 180.0
+
+# -- 角色立绘最大高度（不超过屏幕1/3） --
+const MAX_SPRITE_H_RATIO: float = 0.28
 
 # -- 卡牌类型颜色 --
 const TYPE_COLORS: Dictionary = {
-	"ATTACK":  Color(1.0, 0.55, 0.4),   # 红-橙：攻击
-	"DEFEND":  Color(0.4, 0.7, 1.0),     # 蓝：防御
-	"SPELL":   Color(0.6, 0.85, 0.95),   # 青蓝：效果（提升攻击/防御）
-	"ASSAULT": Color(1.0, 0.4, 0.15),    # 深红橙：突击（打断效果）
-	"DERIVED": Color(1.0, 0.8, 0.4),     # 金：衍生
+	"ATTACK":  Color(1.0, 0.55, 0.4),
+	"DEFEND":  Color(0.4, 0.7, 1.0),
+	"SPELL":   Color(0.6, 0.85, 0.95),
+	"ASSAULT": Color(1.0, 0.4, 0.15),
+	"DERIVED": Color(1.0, 0.8, 0.4),
 }
 
 
@@ -101,13 +99,16 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_font_sizes()
 	result_panel.visible = false
-	
+
 	# 停止封面BGM
 	AudioManager.stop_bgm()
-	
+
 	# 初始化特效层
 	_setup_fx_layer()
-	
+
+	# 加载主角立绘占位（暂用封面角色图，后续替换为专门的主角立绘）
+	_load_player_sprite()
+
 	# 从全局状态获取敌人ID并启动战斗
 	if GameState.next_enemy_id != "":
 		start_battle(GameState.next_enemy_id)
@@ -115,16 +116,43 @@ func _ready() -> void:
 
 
 func _setup_font_sizes() -> void:
-	turn_label.add_theme_font_size_override("font_size", 22)
-	enemy_name_label.add_theme_font_size_override("font_size", 30)
-	enemy_intent_label.add_theme_font_size_override("font_size", 24)
+	turn_label.add_theme_font_size_override("font_size", 20)
+	player_hp_text.add_theme_font_size_override("font_size", 16)
+	enemy_name_label.add_theme_font_size_override("font_size", 20)
+	enemy_hp_text.add_theme_font_size_override("font_size", 16)
 	UITheme.style_as_large(end_turn_btn)
-	end_turn_btn.add_theme_font_size_override("font_size", 26)
+	end_turn_btn.add_theme_font_size_override("font_size", 22)
 	UITheme.style_as_small(elixir_btn)
-	elixir_btn.add_theme_font_size_override("font_size", 20)
+	elixir_btn.add_theme_font_size_override("font_size", 18)
 	UITheme.style_as_primary(continue_btn)
 	result_title.add_theme_font_size_override("font_size", 36)
 	result_details.add_theme_font_size_override("font_size", 22)
+
+
+## 加载主角立绘占位图
+func _load_player_sprite() -> void:
+	# 暂用封面角色图作为占位，后续需替换为真正的主角立绘
+	var placeholder_path: String = "res://assets/art/cover/cover_character.png"
+	var tex: Texture2D = load(placeholder_path) as Texture2D
+	if tex:
+		player_sprite.texture = tex
+		player_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		player_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		# 限制立绘大小不超过屏幕1/3
+		var vp_h: float = get_viewport_rect().size.y
+		var max_h: float = vp_h * MAX_SPRITE_H_RATIO
+		player_sprite.custom_minimum_size = Vector2(max_h * 0.8, max_h)
+	else:
+		# 纯文字占位
+		var placeholder_label = Label.new()
+		placeholder_label.text = "主角"
+		placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		placeholder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		placeholder_label.add_theme_font_size_override("font_size", 28)
+		placeholder_label.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
+		placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		player_sprite.add_child(placeholder_label)
 
 
 ## 初始化特效层
@@ -135,7 +163,7 @@ func _setup_fx_layer() -> void:
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx_layer)
 	fx_layer.z_index = 100
-	
+
 	var textures: Dictionary = {
 		"fire": "res://assets/art/effect/hit_fire.png",
 		"ice": "res://assets/art/effect/hit_ice.png",
@@ -156,7 +184,7 @@ func _setup_fx_layer() -> void:
 			_hit_textures[key] = tex
 		else:
 			push_warning("[BattleScene] 无法加载特效纹理: %s" % textures[key])
-	
+
 	var dmg_num_textures: Dictionary = {
 		"red": "res://assets/art/effect/damage_number_red.png",
 		"gold": "res://assets/art/effect/damage_number_gold.png",
@@ -171,7 +199,7 @@ func _setup_fx_layer() -> void:
 			push_warning("[BattleScene] 无法加载伤害数字纹理: %s" % dmg_num_textures[key])
 
 
-## 在敌人位置显示命中特效（精灵图逐帧动画）
+## 在敌人位置显示命中特效
 func _show_hit_effect(damage_type: String) -> void:
 	var key = "normal"
 	match damage_type:
@@ -179,20 +207,20 @@ func _show_hit_effect(damage_type: String) -> void:
 		"ice": key = "ice"
 		"lightning": key = "lightning"
 		_: key = "normal"
-	
+
 	if not _hit_textures.has(key):
 		return
-	
+
 	var cfg = _hit_frames_config.get(key, {})
 	var hframes: int = cfg.get("hframes", 4)
 	var vframes: int = cfg.get("vframes", 2)
 	var total_frames: int = cfg.get("total", 8)
 	var frame_w: float = cfg.get("frame_w", 256.0)
 	var frame_h: float = cfg.get("frame_h", 256.0)
-	
+
 	var display_w: float = 200.0
 	var display_h: float = 200.0 * (frame_h / frame_w)
-	
+
 	var sprite = Sprite2D.new()
 	sprite.texture = _hit_textures[key]
 	sprite.hframes = hframes
@@ -200,14 +228,14 @@ func _show_hit_effect(damage_type: String) -> void:
 	sprite.frame = 0
 	sprite.scale = Vector2(display_w / frame_w, display_h / frame_h)
 	sprite.z_index = 100
-	
+
 	var enemy_center = Vector2(
 		enemy_sprite.global_position.x + enemy_sprite.size.x * 0.5,
 		enemy_sprite.global_position.y + enemy_sprite.size.y * 0.5
 	)
 	sprite.global_position = enemy_center
 	fx_layer.add_child(sprite)
-	
+
 	var fps: float = 20.0
 	var frame_dur: float = 1.0 / fps
 	var tween = create_tween()
@@ -227,11 +255,11 @@ func _show_damage_flash() -> void:
 	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	tex_rect.custom_minimum_size = Vector2(240, 85)
 	tex_rect.modulate.a = 0.0
-	var panel_pos = $PlayerInfoPanel.global_position
-	tex_rect.global_position = panel_pos
+	var sprite_pos = player_sprite.global_position
+	tex_rect.global_position = sprite_pos
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
-	
+
 	var tween = create_tween()
 	tween.tween_property(tex_rect, "modulate:a", 0.7, 0.08)
 	tween.tween_interval(0.1)
@@ -248,11 +276,11 @@ func _show_shield_effect() -> void:
 	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	tex_rect.custom_minimum_size = Vector2(100, 100)
 	tex_rect.modulate.a = 0.0
-	var panel_pos = $PlayerInfoPanel.global_position
-	tex_rect.global_position = Vector2(panel_pos.x + 70, panel_pos.y - 20)
+	var sprite_pos = player_sprite.global_position
+	tex_rect.global_position = Vector2(sprite_pos.x + 40, sprite_pos.y - 20)
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
-	
+
 	var tween = create_tween()
 	tween.tween_property(tex_rect, "modulate:a", 0.8, 0.1)
 	tween.tween_interval(0.2)
@@ -271,29 +299,29 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 		"lightning": color_key = "gold"
 		"heal": color_key = "green"
 		_: color_key = "red"
-	
+
 	if not _damage_number_textures.has(color_key):
 		return
-	
+
 	var tex_rect = TextureRect.new()
 	tex_rect.texture = _damage_number_textures[color_key]
 	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	tex_rect.custom_minimum_size = Vector2(40, 20)
 	tex_rect.modulate.a = 0.0
-	
+
 	var base_pos: Vector2
 	if target == "enemy":
 		base_pos = enemy_sprite.global_position
 		base_pos.x += enemy_sprite.size.x * 0.5 - 20
 		base_pos.y -= 10
 	else:
-		base_pos = $PlayerInfoPanel.global_position
-		base_pos.x += 70
+		base_pos = player_sprite.global_position
+		base_pos.x += player_sprite.size.x * 0.5 - 20
 		base_pos.y -= 10
 	tex_rect.global_position = base_pos
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
-	
+
 	var num_label = Label.new()
 	num_label.text = str(amount)
 	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -304,7 +332,7 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	num_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	num_label.add_theme_constant_override("outline_size", 3)
 	tex_rect.add_child(num_label)
-	
+
 	var tween = create_tween()
 	tween.tween_property(tex_rect, "modulate:a", 1.0, 0.1)
 	tween.tween_property(tex_rect, "global_position:y", base_pos.y - 30, 0.4)
@@ -319,68 +347,7 @@ func _connect_signals() -> void:
 	elixir_btn.pressed.connect(_on_elixir_button)
 
 
-## --- 弧形卡牌排列（杀戮尖塔风格） ---
-
-func _arrange_cards_in_arc() -> void:
-	var n: int = card_ui_nodes.size()
-	if n == 0:
-		return
-	
-	# 弧形中心：hand_container底部中心
-	var area_w: float = hand_container.size.x
-	var area_h: float = hand_container.size.y
-	if area_w <= 0 or area_h <= 0:
-		# 首次布局时容器可能还没有size，使用viewport估算
-		var vp_size = get_viewport_rect().size
-		area_w = vp_size.x * 0.94
-		area_h = vp_size.y * 0.38
-	
-	var center_x: float = area_w / 2.0
-	var base_y: float = area_h - 20.0  # 卡牌底端基准
-	
-	# 水平间距：根据手牌数动态调整
-	var spacing: float = min(CARD_W * 0.65, (area_w - CARD_W * 2) / max(1, n))
-	if n <= 4:
-		spacing = CARD_W * 0.72
-	elif n >= 8:
-		spacing = CARD_W * 0.45
-	
-	_card_base_pos.clear()
-	_card_base_rot.clear()
-	
-	for i in range(n):
-		var card: Control = card_ui_nodes[i]
-		
-		# 归一化位置：-1(左)到1(右)
-		var t: float
-		if n == 1:
-			t = 0.0
-		else:
-			t = (float(i) / float(n - 1)) * 2.0 - 1.0
-		
-		# X：从中心线性展开
-		var x: float = center_x + t * spacing * (n - 1) / 2.0 - CARD_W / 2.0
-		
-		# Y：抛物线弧形（中心卡牌最低，边缘卡牌抬高）
-		var y: float = base_y - CARD_H - ARC_LIFT * (t * t) + ARC_LIFT * 0.3
-		
-		# 旋转：边缘卡牌向外倾斜
-		var rot: float = -t * ARC_MAX_ANGLE
-		
-		_card_base_pos[card] = Vector2(x, y)
-		_card_base_rot[card] = rot
-		
-		# 动画过渡到新位置
-		if card.is_inside_tree():
-			var tween = create_tween().set_parallel(true)
-			tween.tween_property(card, "position", Vector2(x, y), 0.18).set_ease(Tween.EASE_OUT)
-			tween.tween_property(card, "rotation_degrees", rot, 0.18).set_ease(Tween.EASE_OUT)
-		else:
-			card.position = Vector2(x, y)
-			card.rotation_degrees = rot
-		
-		# z_index：中心卡牌最高（容易被点击）
-		card.z_index = 10 + abs(n / 2 - i)
+## --- 横向卡牌排列（HBoxContainer居中） ---
 
 
 ## 初始化战斗
@@ -390,13 +357,13 @@ func start_battle(enemy: String) -> void:
 	if enemy_data.is_empty():
 		push_error("[BattleScene] 敌人数据不存在: %s" % enemy_id)
 		return
-	
+
 	player_hp_battle = GameState.hp
 	player_max_hp_battle = GameState.max_hp
 	player_block = 0
 	player_statuses = {}
 	max_mana = GameState.get_current_mana()
-	
+
 	enemy_max_hp = enemy_data.get("max_hp", 50)
 	enemy_hp = enemy_max_hp
 	enemy_block = 0
@@ -404,7 +371,7 @@ func start_battle(enemy: String) -> void:
 	enemy_intents = enemy_data.get("intents", [])
 	enemy_ai_type = enemy_data.get("ai", "aggressive")
 	intent_index = 0
-	
+
 	# 加载敌人立绘
 	var enemy_tex_path: String = enemy_data.get("sprite", "")
 	if enemy_tex_path != "":
@@ -413,7 +380,10 @@ func start_battle(enemy: String) -> void:
 			enemy_sprite.texture = tex
 			enemy_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			enemy_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			enemy_sprite.custom_minimum_size = Vector2(320, 280)
+			# 限制立绘大小不超过屏幕1/3，与主角立绘一致
+			var vp_h: float = get_viewport_rect().size.y
+			var max_h: float = vp_h * MAX_SPRITE_H_RATIO
+			enemy_sprite.custom_minimum_size = Vector2(max_h * 0.8, max_h)
 		else:
 			push_warning("[BattleScene] 敌人立绘加载失败: %s" % enemy_tex_path)
 			var placeholder_label = Label.new()
@@ -425,7 +395,7 @@ func start_battle(enemy: String) -> void:
 			placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 			placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			enemy_sprite.add_child(placeholder_label)
-	
+
 	# 加载战斗背景图
 	var bg_path: String = enemy_data.get("bg", "")
 	if bg_path != "":
@@ -437,34 +407,33 @@ func start_battle(enemy: String) -> void:
 		else:
 			push_warning("[BattleScene] 战斗背景加载失败: %s" % bg_path)
 			background_rect.texture = null
-	
+
 	# 初始化牌堆
 	draw_pile = RNGService.shuffle_array(GameState.deck.duplicate())
 	hand.clear()
 	discard_pile.clear()
 	exhaust_pile.clear()
-	
-	_card_base_pos.clear()
-	_card_base_rot.clear()
+
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
-	
+
 	battle_turn = 0
 	result_panel.visible = false
 	end_turn_btn.disabled = false
 	_assault_interrupted = false
-	
+
 	battle_log.clear()
 	_log("[color=yellow]战斗开始！面对 %s[/color]" % enemy_data.get("name", "未知敌人"))
-	
+
 	current_battle_node_type = GameState.next_node_type
 	EventBus.battle_started.emit(enemy_id)
-	
+
 	_start_player_turn()
 
 
 ## --- 玩家回合 ---
+
 
 func _start_player_turn() -> void:
 	battle_turn += 1
@@ -473,34 +442,30 @@ func _start_player_turn() -> void:
 	player_block = 0
 	first_hit_reduced = false
 	_assault_interrupted = false
-	
+
 	AudioManager.play_sfx("turn_start")
-	
+
 	end_turn_btn.disabled = false
 	end_turn_btn.visible = true
 	elixir_btn.disabled = false
-	
+
 	_clear_active_skill_buttons()
 	_apply_spirit_passive()
 	_apply_relic_passives_on_turn_start()
 	_process_player_statuses_start()
-	
+
 	if player_hp_battle <= 0:
 		_on_battle_defeat()
 		return
-	
+
 	var draw_count = GameState.get_draw_count()
 	for _i in range(draw_count):
 		_draw_card()
-	
+
 	_pick_enemy_intent()
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
-	
-	# 等一帧让容器获得正确尺寸后再排列
-	await get_tree().process_frame
-	_arrange_cards_in_arc()
-	
+
 	_update_ui()
 	_log("[color=cyan]--- 回合 %d (玩家) ---[/color]" % battle_turn)
 	EventBus.player_turn_started.emit()
@@ -513,7 +478,7 @@ func _draw_card() -> void:
 		draw_pile = RNGService.shuffle_array(discard_pile.duplicate())
 		discard_pile.clear()
 		_log("弃牌堆已洗入抽牌堆")
-	
+
 	var card_id = draw_pile.pop_front()
 	hand.append(card_id)
 	_add_card_to_ui(card_id)
@@ -524,10 +489,10 @@ func _add_card_to_ui(card_id: String) -> void:
 	var card_data = ContentRegistry.get_card(card_id)
 	if card_data.is_empty():
 		return
-	
+
 	var card_type: String = card_data.get("type", "ATTACK")
 	var type_color: Color = TYPE_COLORS.get(card_type, Color(0.8, 0.8, 0.8))
-	
+
 	# 卡牌类型标签文字
 	var type_label_text: String
 	match card_type:
@@ -537,39 +502,27 @@ func _add_card_to_ui(card_id: String) -> void:
 		"ASSAULT": type_label_text = "突击"
 		"DERIVED": type_label_text = "衍生"
 		_: type_label_text = card_type
-	
+
 	# 卡牌根节点
 	var card_root = Control.new()
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
-	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
-	
-	# 3D立体阴影
-	var card_shadow = Panel.new()
-	card_shadow.position = Vector2(5, 6)
-	card_shadow.size = Vector2(CARD_W, CARD_H)
-	var shadow_style = StyleBoxFlat.new()
-	shadow_style.bg_color = Color(0, 0, 0, 0.35)
-	shadow_style.set_corner_radius_all(18)
-	shadow_style.set_border_width_all(0)
-	card_shadow.add_theme_stylebox_override("panel", shadow_style)
-	card_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	
+
 	# 暗色底板
 	var card_bg = Panel.new()
 	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg_style = StyleBoxFlat.new()
 	bg_style.bg_color = Color(0.12, 0.08, 0.18, 0.95)
-	bg_style.set_corner_radius_all(16)
+	bg_style.set_corner_radius_all(12)
 	bg_style.set_border_width_all(0)
 	card_bg.add_theme_stylebox_override("panel", bg_style)
 	card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	
+
 	# 插画
 	var illus_path: String = card_data.get("illustration", "")
 	var illus_rect = TextureRect.new()
-	illus_rect.position = Vector2(6, 6)
-	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 100)
+	illus_rect.position = Vector2(4, 4)
+	illus_rect.size = Vector2(CARD_W - 8, CARD_H - 55)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	if illus_path != "":
@@ -578,48 +531,48 @@ func _add_card_to_ui(card_id: String) -> void:
 			illus_rect.texture = tex
 		else:
 			push_warning("[BattleScene] 卡牌插画加载失败: %s" % illus_path)
-	
+
 	# 边框叠加层
 	var card_border = Panel.new()
 	card_border.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var border_style = StyleBoxFlat.new()
 	border_style.bg_color = Color.TRANSPARENT
 	border_style.border_color = type_color
-	border_style.set_border_width_all(3)
-	border_style.set_corner_radius_all(16)
+	border_style.set_border_width_all(2)
+	border_style.set_corner_radius_all(12)
 	card_border.add_theme_stylebox_override("panel", border_style)
 	card_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	
-	# 类型标签（左上角小标签）
+
+	# 类型标签（左上角）
 	var type_tag = Label.new()
 	type_tag.text = type_label_text
-	type_tag.position = Vector2(10, 8)
-	type_tag.add_theme_font_size_override("font_size", 14)
+	type_tag.position = Vector2(6, 4)
+	type_tag.add_theme_font_size_override("font_size", 11)
 	type_tag.add_theme_color_override("font_color", type_color)
 	type_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	type_tag.add_theme_constant_override("outline_size", 2)
-	
+
 	# 信息叠加层
 	var info_panel = PanelContainer.new()
-	info_panel.position = Vector2(5, CARD_H - 50)
-	info_panel.size = Vector2(CARD_W - 10, 45)
+	info_panel.position = Vector2(3, CARD_H - 48)
+	info_panel.size = Vector2(CARD_W - 6, 44)
 	var info_style = StyleBoxFlat.new()
 	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.85)
-	info_style.set_content_margin_all(5)
-	info_style.set_corner_radius_all(10)
+	info_style.set_content_margin_all(4)
+	info_style.set_corner_radius_all(8)
 	info_panel.add_theme_stylebox_override("panel", info_style)
-	
+
 	var info_label = Label.new()
 	info_label.text = "%s\n%d真元 | %s" % [
 		card_data.get("name", "?"),
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-	info_label.add_theme_font_size_override("font_size", 15)
+	info_label.add_theme_font_size_override("font_size", 12)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_panel.add_child(info_label)
-	
+
 	# 点击层
 	var click_btn = Button.new()
 	click_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -629,124 +582,104 @@ func _add_card_to_ui(card_id: String) -> void:
 	click_btn.add_theme_stylebox_override("hover", transparent)
 	click_btn.add_theme_stylebox_override("pressed", transparent)
 	click_btn.focus_mode = Control.FOCUS_NONE
-	
+
 	card_root.tooltip_text = "%s (%s, 费%d): %s" % [
 		card_data.get("name", ""),
 		type_label_text,
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-	
+
 	click_btn.pressed.connect(_on_card_played.bind(card_id, card_root))
 	click_btn.mouse_entered.connect(_on_card_hover_enter.bind(card_root))
 	click_btn.mouse_exited.connect(_on_card_hover_exit.bind(card_root))
-	
+
 	# 子节点添加顺序
-	card_root.add_child(card_shadow)
 	card_root.add_child(card_bg)
 	card_root.add_child(illus_rect)
 	card_root.add_child(card_border)
 	card_root.add_child(type_tag)
 	card_root.add_child(info_panel)
 	card_root.add_child(click_btn)
-	
+
 	hand_container.add_child(card_root)
 	card_ui_nodes.append(card_root)
 
 
-## -- 卡牌悬停动画（弧形布局：上移+放大+置顶+复位旋转） --
+## -- 卡牌悬停动画（简单上移+放大） --
+
 
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	var base_pos: Vector2 = _card_base_pos.get(card, card.position)
-	var base_rot: float = _card_base_rot.get(card, card.rotation_degrees)
-	
 	card.z_index = 200
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.12, 1.12), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", base_pos.y - 40, 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:x", base_pos.x, 0.08).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "rotation_degrees", 0.0, 0.12).set_ease(Tween.EASE_OUT)  # 悬停时归正
-	tween.tween_property(card, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.1, 1.1), 0.1).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", card.position.y - 20, 0.1).set_ease(Tween.EASE_OUT)
+
 
 func _on_card_hover_exit(card: Control) -> void:
 	if not is_instance_valid(card):
-		_card_base_pos.erase(card)
-		_card_base_rot.erase(card)
 		return
-	var base_pos: Vector2 = _card_base_pos.get(card, card.position + Vector2(0, 40))
-	var base_rot: float = _card_base_rot.get(card, 0.0)
-	_card_base_pos.erase(card)
-	_card_base_rot.erase(card)
-	
 	var idx = card_ui_nodes.find(card)
 	card.z_index = 10 + abs(card_ui_nodes.size() / 2 - idx) if idx >= 0 else 0
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position", base_pos, 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "rotation_degrees", base_rot, 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.1).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", card.position.y + 20, 0.1).set_ease(Tween.EASE_OUT)
 
 
 func _on_card_played(card_id: String, card_btn: Control) -> void:
 	if not is_player_turn:
 		return
-	
+
 	var card_data = ContentRegistry.get_card(card_id)
 	if card_data.is_empty():
 		return
-	
+
 	var cost = card_data.get("cost", 0)
 	if cost > current_mana:
 		_log("[color=red]真元不足！需要 %d，当前 %d[/color]" % [cost, current_mana])
 		AudioManager.play_sfx("mana_fail")
 		return
-	
+
 	current_mana -= cost
-	
+
 	# 执行卡牌效果
 	_execute_card_effects(card_data)
-	
+
 	# 突击卡牌额外效果：打断敌人效果意图
 	var card_type: String = card_data.get("type", "")
 	if card_type == "ASSAULT":
 		_handle_assault_interrupt()
-	
+
 	_log("打出 [color=white]%s[/color] (-%d真元)" % [card_data.get("name", ""), cost])
 	EventBus.card_played.emit(card_id)
 	AudioManager.play_sfx("card_play")
-	
+
 	hand.erase(card_id)
-	
+
 	if card_data.get("exhaust", false):
 		exhaust_pile.append(card_id)
 		_log("  [color=gray]%s 被消耗[/color]" % card_data.get("name", ""))
 	else:
 		discard_pile.append(card_id)
-	
-	_card_base_pos.erase(card_btn)
-	_card_base_rot.erase(card_btn)
+
 	card_btn.queue_free()
 	card_ui_nodes.erase(card_btn)
-	
-	# 重新排列剩余卡牌
-	_arrange_cards_in_arc()
-	
+
 	_update_ui()
-	
+
 	if enemy_hp <= 0:
 		_on_battle_victory()
 		return
 
 
-## 突击卡牌打断机制：取消敌人本回合的效果类意图
+## 突击卡牌打断机制
 func _handle_assault_interrupt() -> void:
 	var intent_kind: String = current_intent.get("kind", "")
 	if intent_kind == "BUFF" or intent_kind == "CAST":
 		_assault_interrupted = true
 		_log("  [color=orange]★ 突击打断！敌人效果意图被取消[/color]")
-		# 将意图替换为弱攻击
 		current_intent = {"kind": "ATTACK", "amount": 3, "display": "打断攻击 3"}
 		_update_ui()
 
@@ -762,7 +695,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 	var kind = eff.get("kind", "")
 	var amount = eff.get("amount", 0)
 	var target = eff.get("target", "ENEMY")
-	
+
 	match kind:
 		"DAMAGE":
 			if target == "ENEMY":
@@ -789,7 +722,6 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "SELF":
 				for _i in range(amount):
 					_draw_card()
-				_arrange_cards_in_arc()
 		"HEAL":
 			if target == "SELF":
 				player_hp_battle = min(player_max_hp_battle, player_hp_battle + amount)
@@ -837,6 +769,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 
 ## -- 状态效果系统 --
 
+
 func _apply_status(target: String, status_id: String, stacks: int) -> void:
 	var status_dict: Dictionary
 	if target == "ENEMY":
@@ -845,12 +778,12 @@ func _apply_status(target: String, status_id: String, stacks: int) -> void:
 		status_dict = player_statuses
 	else:
 		return
-	
+
 	if status_dict.has(status_id):
 		status_dict[status_id]["stacks"] += stacks
 	else:
 		status_dict[status_id] = {"stacks": stacks, "turns_left": -1}
-	
+
 	EventBus.status_applied.emit(target, status_id, stacks)
 
 
@@ -899,6 +832,7 @@ func _process_enemy_statuses_start() -> void:
 
 ## -- 灵宠效果 --
 
+
 func _apply_spirit_passive() -> void:
 	if GameState.spirit_id.is_empty():
 		return
@@ -910,6 +844,7 @@ func _apply_spirit_passive() -> void:
 
 
 ## -- 法宝被动 --
+
 
 func _apply_relic_passives_on_turn_start() -> void:
 	for relic_id in GameState.relics_equipped:
@@ -924,6 +859,7 @@ func _apply_relic_passives_on_turn_start() -> void:
 
 
 ## -- 攻击加成计算 --
+
 
 func _get_attack_bonus() -> int:
 	var bonus: int = 0
@@ -940,6 +876,7 @@ func _get_attack_bonus() -> int:
 
 ## -- 敌人回合 --
 
+
 func _on_end_turn() -> void:
 	if not is_player_turn:
 		return
@@ -947,44 +884,39 @@ func _on_end_turn() -> void:
 	end_turn_btn.disabled = true
 	elixir_btn.disabled = true
 	AudioManager.play_sfx("end_turn")
-	
+
 	for card_id in hand:
 		discard_pile.append(card_id)
 	hand.clear()
-	_card_base_pos.clear()
-	_card_base_rot.clear()
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
 	_clear_active_skill_buttons()
-	
+
 	_start_enemy_turn()
 
 
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
-	
+
 	_process_enemy_statuses_start()
 	enemy_block = 0
-	
+
 	if enemy_hp <= 0:
 		_on_battle_victory()
 		return
-	
+
 	# 如果突击已打断，执行弱攻击代替效果意图
 	if _assault_interrupted:
 		_log("  [color=orange]敌人效果被突击打断，只能弱攻击[/color]")
-		# 使用被替换后的弱攻击意图
-		_execute_enemy_intent()
-	else:
-		_execute_enemy_intent()
-	
+	_execute_enemy_intent()
+
 	_update_ui()
-	
+
 	if player_hp_battle <= 0:
 		_on_battle_defeat()
 		return
-	
+
 	if is_instance_valid(self):
 		await get_tree().create_timer(0.5).timeout
 		if is_instance_valid(self):
@@ -995,7 +927,7 @@ func _pick_enemy_intent() -> void:
 	if enemy_intents.is_empty():
 		current_intent = {"kind": "ATTACK", "amount": 5, "display": "攻击 5"}
 		return
-	
+
 	match enemy_ai_type:
 		"aggressive":
 			intent_index = intent_index % enemy_intents.size()
@@ -1008,19 +940,19 @@ func _pick_enemy_intent() -> void:
 				intent_index = intent_index % enemy_intents.size()
 		_:
 			intent_index = intent_index % enemy_intents.size()
-	
+
 	if intent_index < enemy_intents.size():
 		current_intent = enemy_intents[intent_index]
 	else:
 		current_intent = enemy_intents[0]
-	
+
 	intent_index = (intent_index + 1) % enemy_intents.size()
 
 
 func _execute_enemy_intent() -> void:
 	var kind = current_intent.get("kind", "ATTACK")
 	var amount = current_intent.get("amount", 0)
-	
+
 	match kind:
 		"ATTACK":
 			var enemy_str: int = 0
@@ -1074,6 +1006,7 @@ func _execute_enemy_intent() -> void:
 
 ## -- 战斗结算 --
 
+
 func _on_battle_victory() -> void:
 	if not is_player_turn and result_panel.visible:
 		return
@@ -1082,26 +1015,26 @@ func _on_battle_victory() -> void:
 	_log("[color=gold]★ 战斗胜利！★[/color]")
 	EventBus.battle_ended.emit(true, enemy_id)
 	AudioManager.play_sfx("victory")
-	
+
 	var drops_data = enemy_data.get("drops", {})
 	var lingqi_gained = drops_data.get("lingqi", 0)
-	
+
 	GameState.total_battles += 1
 	GameState.lingqi += lingqi_gained
-	
+
 	var heal_amount = min(5, player_max_hp_battle - player_hp_battle)
 	player_hp_battle += heal_amount
 	GameState.hp = player_hp_battle
-	
+
 	for tech_data in GameState.techniques:
 		tech_data["battles_since_last_bt"] = tech_data.get("battles_since_last_bt", 0) + 1
-	
+
 	SaveService.save_game()
-	
+
 	result_title.text = "⚔ 战斗胜利！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
 	var details = "获得灵气: +%d\n恢复HP: +%d\n" % [lingqi_gained, heal_amount]
-	
+
 	var dropped_cards: Array = drops_data.get("cards", [])
 	var dropped_relics: Array = drops_data.get("relics", [])
 	var dropped_elixirs: Array = drops_data.get("elixirs", [])
@@ -1122,7 +1055,7 @@ func _on_battle_victory() -> void:
 			if elixir_drop is String:
 				GameState.add_elixir(elixir_drop)
 				details += "获得灵药: %s\n" % ContentRegistry.get_elixir(elixir_drop).get("name", elixir_drop)
-	
+
 	result_details.text = details
 	result_panel.visible = true
 	SaveService.save_game()
@@ -1136,28 +1069,28 @@ func _on_battle_defeat() -> void:
 	_log("[color=red]✖ 战斗失败！✖[/color]")
 	EventBus.battle_ended.emit(false, enemy_id)
 	AudioManager.play_sfx("defeat")
-	
+
 	var is_boss = enemy_data.get("tags", []).has("boss")
 	var escape_rate = GameState.get_escape_rate(is_boss)
-	
+
 	result_title.text = "☠ 战斗失败！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
-	
+
 	var details = "逃走成功率: %.0f%%\n\n" % (escape_rate * 100)
-	
+
 	if RNGService.chance(escape_rate):
 		details += "逃走成功！\n"
 		player_hp_battle = max(1, int(player_max_hp_battle * 0.3))
 		GameState.hp = player_hp_battle
 		details += "HP恢复至 %d\n" % player_hp_battle
-		
+
 		if is_boss:
 			details += "降回上一境界"
 		else:
 			GameState.debuffs.append({"id": "qing_shang", "stacks": 1})
 			SaveService.save_game()
 			details += "获得[轻伤] debuff"
-		
+
 		result_details.text = details
 		result_panel.visible = true
 	else:
@@ -1175,7 +1108,7 @@ func _on_continue() -> void:
 			GameState.variables["force_story_event"] = "post_boss"
 			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
 			return
-	
+
 	if GameState.is_dead:
 		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
 	else:
@@ -1230,38 +1163,39 @@ func _check_event_conditions(event: Dictionary) -> bool:
 
 ## -- UI更新 --
 
+
 func _update_ui() -> void:
 	turn_label.text = "回合: %d" % battle_turn
-	player_hp_label.text = "HP: %d/%d" % [player_hp_battle, player_max_hp_battle]
+
+	# 主角HP条+文字
+	player_hp_bar.max_value = player_max_hp_battle
+	player_hp_bar.value = player_hp_battle
+	player_hp_text.text = "%d/%d" % [player_hp_battle, player_max_hp_battle]
+	if player_hp_battle < player_max_hp_battle * 0.3:
+		player_hp_bar.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
+	else:
+		player_hp_bar.remove_theme_color_override("font_color")
+
 	player_mana_label.text = "真元: %d/%d" % [current_mana, max_mana]
 	player_block_label.text = "护盾: %d" % player_block
+	player_status_label.text = _format_statuses(player_statuses)
+
 	draw_pile_label.text = "抽牌堆: %d" % draw_pile.size()
 	discard_pile_label.text = "弃牌堆: %d" % discard_pile.size()
-	
+
+	# 敌人HP条+文字
 	enemy_name_label.text = enemy_data.get("name", "未知敌人")
 	enemy_hp_bar.max_value = enemy_max_hp
 	enemy_hp_bar.value = enemy_hp
-	enemy_hp_text.text = "HP: %d/%d" % [enemy_hp, enemy_max_hp]
-	
-	var intent_display = current_intent.get("display", "")
-	if intent_display.is_empty():
-		match current_intent.get("kind", ""):
-			"ATTACK": intent_display = "攻击 %d" % current_intent.get("amount", 0)
-			"DEFEND": intent_display = "防御 %d" % current_intent.get("amount", 0)
-			"BUFF": intent_display = "强化 +%d力量" % current_intent.get("amount", 0)
-			"CAST": intent_display = "施法 %d" % current_intent.get("amount", 0)
-			"UNKNOWN": intent_display = "???"
-			_: intent_display = "???"
-	enemy_intent_label.text = "意图: " + intent_display
-	
+	enemy_hp_text.text = "%d/%d" % [enemy_hp, enemy_max_hp]
+
 	if enemy_hp < enemy_max_hp * 0.3:
 		enemy_hp_bar.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
 	else:
 		enemy_hp_bar.remove_theme_color_override("font_color")
-	
+
 	enemy_status_label.text = _format_statuses(enemy_statuses)
-	player_status_label.text = _format_statuses(player_statuses)
-	
+
 	if is_player_turn and current_mana == 0 and hand.is_empty():
 		end_turn_btn.text = "结束回合 (无牌可出)"
 	else:
@@ -1321,9 +1255,8 @@ func _apply_first_hit_reduce(total_dmg: int) -> int:
 
 ## -- 清除动态创建的法宝/灵宠按钮 --
 func _clear_active_skill_buttons() -> void:
-	var parent = hand_container.get_parent().get_parent()  # HandArea
 	var old_btns: Array[Control] = []
-	for child in parent.get_children():
+	for child in get_children():
 		if child is Button and (child.name.begins_with("ActiveSkillBtn") or child.name == "SpiritSkillBtn"):
 			old_btns.append(child)
 	for b in old_btns:
@@ -1342,7 +1275,7 @@ func _refresh_active_skill_buttons() -> void:
 			to_erase.append(rid)
 	for rid in to_erase:
 		relic_cooldowns.erase(rid)
-	
+
 	for relic_id in GameState.relics_equipped:
 		var relic = ContentRegistry.get_relic(relic_id)
 		if relic.is_empty():
@@ -1362,7 +1295,6 @@ func _refresh_active_skill_buttons() -> void:
 		if on_cooldown:
 			btn.modulate.a = 0.5
 		btn.pressed.connect(_on_use_active_skill.bind(relic_id))
-		# 挂到BattleScene根节点上（避免弧形排列干扰）
 		add_child(btn)
 		btn.position = Vector2(
 			end_turn_btn.global_position.x - 160,
@@ -1376,30 +1308,30 @@ func _on_use_active_skill(relic_id: String) -> void:
 	var relic = ContentRegistry.get_relic(relic_id)
 	if relic.is_empty() or not relic.has("active"):
 		return
-	
+
 	var active = relic["active"]
 	var effects = active.get("effects", [])
 	var cd = active.get("cooldown", 3)
 	var lingqi_cost = active.get("lingqi_cost", 0)
-	
+
 	if lingqi_cost > GameState.lingqi:
 		_log("[color=red]灵气不足！需要 %d[/color]" % lingqi_cost)
 		return
-	
+
 	relic_cooldowns[relic_id] = cd
 	if lingqi_cost > 0:
 		GameState.lingqi -= lingqi_cost
-	
+
 	for eff in effects:
 		_execute_effect(eff)
-	
+
 	_log("使用法宝 [color=gold]%s[/color] 主动技 (CD%d回合)" % [relic.get("name", "法宝"), cd])
 	EventBus.card_played.emit(relic_id)
 	_update_ui()
 	_clear_active_skill_buttons()
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
-	
+
 	if enemy_hp <= 0:
 		_on_battle_victory()
 
@@ -1413,10 +1345,10 @@ func _refresh_spirit_skill_button() -> void:
 	var spirit = ContentRegistry.get_spirit(GameState.spirit_id)
 	if spirit.is_empty() or not spirit.has("active"):
 		return
-	
+
 	if spirit_cooldown > 0:
 		spirit_cooldown -= 1
-	
+
 	var cd = spirit["active"].get("cooldown", 2)
 	var on_cooldown = spirit_cooldown > 0
 	var btn = Button.new()
@@ -1445,27 +1377,28 @@ func _on_use_spirit_skill() -> void:
 	var spirit = ContentRegistry.get_spirit(GameState.spirit_id)
 	if spirit.is_empty() or not spirit.has("active"):
 		return
-	
+
 	var active = spirit["active"]
 	var effects = active.get("effects", [])
 	var cd = active.get("cooldown", 2)
-	
+
 	spirit_cooldown = cd
-	
+
 	for eff in effects:
 		_execute_effect(eff)
-	
+
 	_log("灵宠 [color=cyan]%s[/color] 发动主动技 (CD%d回合)" % [spirit.get("name", "灵宠"), cd])
 	_update_ui()
 	_clear_active_skill_buttons()
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
-	
+
 	if enemy_hp <= 0:
 		_on_battle_victory()
 
 
 ## -- 灵药使用 --
+
 
 func _on_elixir_button() -> void:
 	if not is_player_turn:
@@ -1473,7 +1406,7 @@ func _on_elixir_button() -> void:
 	if GameState.elixirs.is_empty():
 		_log("[color=gray]没有灵药可用[/color]")
 		return
-	
+
 	var used = false
 	for i in range(GameState.elixirs.size()):
 		var e = GameState.elixirs[i]
