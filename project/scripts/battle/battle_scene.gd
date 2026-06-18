@@ -1,5 +1,6 @@
 extends Control
-## 战斗场景核心控制器
+## 战斗场景核心控制器 - 杀戮尖塔风格
+## 敌人在右上，玩家信息左下，卡牌弧形排列在底部
 
 # -- UI引用 --
 @onready var turn_label: Label = $TurnLabel
@@ -14,7 +15,7 @@ extends Control
 @onready var enemy_hp_text: Label = $EnemyArea/EnemyHPText
 @onready var enemy_intent_label: Label = $EnemyArea/EnemyIntentLabel
 @onready var enemy_sprite: TextureRect = $EnemyArea/EnemySprite
-@onready var hand_container: HBoxContainer = $HandArea/HandContainer
+@onready var hand_container: Control = $HandArea/HandContainer
 @onready var end_turn_btn: Button = $EndTurnButton
 @onready var battle_log: RichTextLabel = $BattleLog
 @onready var result_panel: Panel = $ResultPanel
@@ -51,7 +52,7 @@ var exhaust_pile: Array[String] = []
 var player_block: int = 0
 var player_hp_battle: int = 30
 var player_max_hp_battle: int = 30
-var player_statuses: Dictionary = {}  # status_id -> {stacks, turns_left}
+var player_statuses: Dictionary = {}
 
 # 敌人状态
 var enemy_id: String = ""
@@ -67,14 +68,33 @@ var enemy_data: Dictionary = {}
 var enemy_intents: Array = []
 var enemy_ai_type: String = ""
 
-# 当前战斗类型（避免跨场景残留）
+# 当前战斗类型
 var current_battle_node_type: String = ""
 
 # -- 卡牌UI节点缓存 --
 var card_ui_nodes: Array[Control] = []
 
-# -- 卡牌悬停动画基准Y --
-var _card_base_y: Dictionary = {}
+# -- 卡牌弧形基准位置 --
+var _card_base_pos: Dictionary = {}  # card -> Vector2 (position)
+var _card_base_rot: Dictionary = {}  # card -> float (rotation)
+
+# -- 突击打断标记：本回合敌人效果意图是否被打断 --
+var _assault_interrupted: bool = false
+
+# -- 弧形参数 --
+const CARD_W: float = 234.0
+const CARD_H: float = 324.0
+const ARC_MAX_ANGLE: float = 25.0  # 边缘卡牌最大旋转角度
+const ARC_LIFT: float = 80.0      # 弧形高度（边缘卡牌比中心高多少）
+
+# -- 卡牌类型颜色 --
+const TYPE_COLORS: Dictionary = {
+	"ATTACK":  Color(1.0, 0.55, 0.4),   # 红-橙：攻击
+	"DEFEND":  Color(0.4, 0.7, 1.0),     # 蓝：防御
+	"SPELL":   Color(0.6, 0.85, 0.95),   # 青蓝：效果（提升攻击/防御）
+	"ASSAULT": Color(1.0, 0.4, 0.15),    # 深红橙：突击（打断效果）
+	"DERIVED": Color(1.0, 0.8, 0.4),     # 金：衍生
+}
 
 
 func _ready() -> void:
@@ -82,13 +102,10 @@ func _ready() -> void:
 	_setup_font_sizes()
 	result_panel.visible = false
 	
-	# 卡牌叠放效果：负间距让卡牌重叠，底端对齐（1920x1080比例）
-	hand_container.add_theme_constant_override("separation", -144)
-	
 	# 停止封面BGM
 	AudioManager.stop_bgm()
 	
-	# 初始化特效层（独立于字体设置，职责分离）
+	# 初始化特效层
 	_setup_fx_layer()
 	
 	# 从全局状态获取敌人ID并启动战斗
@@ -98,17 +115,16 @@ func _ready() -> void:
 
 
 func _setup_font_sizes() -> void:
-	# 1920x1080适配字体大小
-	turn_label.add_theme_font_size_override("font_size", 24)
-	enemy_name_label.add_theme_font_size_override("font_size", 32)
-	enemy_intent_label.add_theme_font_size_override("font_size", 26)
+	turn_label.add_theme_font_size_override("font_size", 22)
+	enemy_name_label.add_theme_font_size_override("font_size", 30)
+	enemy_intent_label.add_theme_font_size_override("font_size", 24)
 	UITheme.style_as_large(end_turn_btn)
-	end_turn_btn.add_theme_font_size_override("font_size", 28)
+	end_turn_btn.add_theme_font_size_override("font_size", 26)
 	UITheme.style_as_small(elixir_btn)
-	elixir_btn.add_theme_font_size_override("font_size", 24)
+	elixir_btn.add_theme_font_size_override("font_size", 20)
 	UITheme.style_as_primary(continue_btn)
-	result_title.add_theme_font_size_override("font_size", 40)
-	result_details.add_theme_font_size_override("font_size", 24)
+	result_title.add_theme_font_size_override("font_size", 36)
+	result_details.add_theme_font_size_override("font_size", 22)
 
 
 ## 初始化特效层
@@ -118,10 +134,8 @@ func _setup_fx_layer() -> void:
 	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx_layer)
-	# 确保特效层在最上层
 	fx_layer.z_index = 100
 	
-	# 预加载命中特效纹理（精灵图：fire/ice/lightning=4x4, normal=4x2）
 	var textures: Dictionary = {
 		"fire": "res://assets/art/effect/hit_fire.png",
 		"ice": "res://assets/art/effect/hit_ice.png",
@@ -130,7 +144,6 @@ func _setup_fx_layer() -> void:
 		"shield": "res://assets/art/effect/shield_gain.png",
 		"flash": "res://assets/art/effect/damage_flash.png",
 	}
-	# 精灵图帧数配置
 	_hit_frames_config = {
 		"fire":      {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"ice":       {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
@@ -144,7 +157,6 @@ func _setup_fx_layer() -> void:
 		else:
 			push_warning("[BattleScene] 无法加载特效纹理: %s" % textures[key])
 	
-	# 预加载伤害数字纹理
 	var dmg_num_textures: Dictionary = {
 		"red": "res://assets/art/effect/damage_number_red.png",
 		"gold": "res://assets/art/effect/damage_number_gold.png",
@@ -178,7 +190,6 @@ func _show_hit_effect(damage_type: String) -> void:
 	var frame_w: float = cfg.get("frame_w", 256.0)
 	var frame_h: float = cfg.get("frame_h", 256.0)
 	
-	# 显示尺寸（适配1080p画面）
 	var display_w: float = 200.0
 	var display_h: float = 200.0 * (frame_h / frame_w)
 	
@@ -190,7 +201,6 @@ func _show_hit_effect(damage_type: String) -> void:
 	sprite.scale = Vector2(display_w / frame_w, display_h / frame_h)
 	sprite.z_index = 100
 	
-	# 定位到敌人立绘中心
 	var enemy_center = Vector2(
 		enemy_sprite.global_position.x + enemy_sprite.size.x * 0.5,
 		enemy_sprite.global_position.y + enemy_sprite.size.y * 0.5
@@ -198,14 +208,11 @@ func _show_hit_effect(damage_type: String) -> void:
 	sprite.global_position = enemy_center
 	fx_layer.add_child(sprite)
 	
-	# 逐帧播放动画（帧率≈20fps，每帧0.05s）
 	var fps: float = 20.0
 	var frame_dur: float = 1.0 / fps
 	var tween = create_tween()
-	# 播放所有帧
 	for i in range(1, total_frames):
 		tween.tween_callback(sprite.set_frame.bind(i)).set_delay(frame_dur)
-	# 最后一帧短暂停留后淡出清理
 	tween.tween_interval(0.05)
 	tween.tween_property(sprite, "modulate:a", 0.0, 0.15)
 	tween.tween_callback(sprite.queue_free)
@@ -287,7 +294,6 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
 	
-	# 在纹理上叠加数字标签，让玩家看到具体数值
 	var num_label = Label.new()
 	num_label.text = str(amount)
 	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -299,7 +305,6 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	num_label.add_theme_constant_override("outline_size", 3)
 	tex_rect.add_child(num_label)
 	
-	# 飘字动画：淡入上移 → 停留 → 淡出
 	var tween = create_tween()
 	tween.tween_property(tex_rect, "modulate:a", 1.0, 0.1)
 	tween.tween_property(tex_rect, "global_position:y", base_pos.y - 30, 0.4)
@@ -314,6 +319,70 @@ func _connect_signals() -> void:
 	elixir_btn.pressed.connect(_on_elixir_button)
 
 
+## --- 弧形卡牌排列（杀戮尖塔风格） ---
+
+func _arrange_cards_in_arc() -> void:
+	var n: int = card_ui_nodes.size()
+	if n == 0:
+		return
+	
+	# 弧形中心：hand_container底部中心
+	var area_w: float = hand_container.size.x
+	var area_h: float = hand_container.size.y
+	if area_w <= 0 or area_h <= 0:
+		# 首次布局时容器可能还没有size，使用viewport估算
+		var vp_size = get_viewport_rect().size
+		area_w = vp_size.x * 0.94
+		area_h = vp_size.y * 0.38
+	
+	var center_x: float = area_w / 2.0
+	var base_y: float = area_h - 20.0  # 卡牌底端基准
+	
+	# 水平间距：根据手牌数动态调整
+	var spacing: float = min(CARD_W * 0.65, (area_w - CARD_W * 2) / max(1, n))
+	if n <= 4:
+		spacing = CARD_W * 0.72
+	elif n >= 8:
+		spacing = CARD_W * 0.45
+	
+	_card_base_pos.clear()
+	_card_base_rot.clear()
+	
+	for i in range(n):
+		var card: Control = card_ui_nodes[i]
+		
+		# 归一化位置：-1(左)到1(右)
+		var t: float
+		if n == 1:
+			t = 0.0
+		else:
+			t = (float(i) / float(n - 1)) * 2.0 - 1.0
+		
+		# X：从中心线性展开
+		var x: float = center_x + t * spacing * (n - 1) / 2.0 - CARD_W / 2.0
+		
+		# Y：抛物线弧形（中心卡牌最低，边缘卡牌抬高）
+		var y: float = base_y - CARD_H - ARC_LIFT * (t * t) + ARC_LIFT * 0.3
+		
+		# 旋转：边缘卡牌向外倾斜
+		var rot: float = -t * ARC_MAX_ANGLE
+		
+		_card_base_pos[card] = Vector2(x, y)
+		_card_base_rot[card] = rot
+		
+		# 动画过渡到新位置
+		if card.is_inside_tree():
+			var tween = create_tween().set_parallel(true)
+			tween.tween_property(card, "position", Vector2(x, y), 0.18).set_ease(Tween.EASE_OUT)
+			tween.tween_property(card, "rotation_degrees", rot, 0.18).set_ease(Tween.EASE_OUT)
+		else:
+			card.position = Vector2(x, y)
+			card.rotation_degrees = rot
+		
+		# z_index：中心卡牌最高（容易被点击）
+		card.z_index = 10 + abs(n / 2 - i)
+
+
 ## 初始化战斗
 func start_battle(enemy: String) -> void:
 	enemy_id = enemy
@@ -322,14 +391,12 @@ func start_battle(enemy: String) -> void:
 		push_error("[BattleScene] 敌人数据不存在: %s" % enemy_id)
 		return
 	
-	# 初始化玩家
 	player_hp_battle = GameState.hp
 	player_max_hp_battle = GameState.max_hp
 	player_block = 0
 	player_statuses = {}
 	max_mana = GameState.get_current_mana()
 	
-	# 初始化敌人
 	enemy_max_hp = enemy_data.get("max_hp", 50)
 	enemy_hp = enemy_max_hp
 	enemy_block = 0
@@ -338,7 +405,7 @@ func start_battle(enemy: String) -> void:
 	enemy_ai_type = enemy_data.get("ai", "aggressive")
 	intent_index = 0
 	
-	# -- 加载敌人立绘 --
+	# 加载敌人立绘
 	var enemy_tex_path: String = enemy_data.get("sprite", "")
 	if enemy_tex_path != "":
 		var tex: Texture2D = load(enemy_tex_path) as Texture2D
@@ -349,7 +416,6 @@ func start_battle(enemy: String) -> void:
 			enemy_sprite.custom_minimum_size = Vector2(320, 280)
 		else:
 			push_warning("[BattleScene] 敌人立绘加载失败: %s" % enemy_tex_path)
-			# 无图片时在紫底显示敌人名称作为占位
 			var placeholder_label = Label.new()
 			placeholder_label.text = enemy_data.get("name", "未知敌人")
 			placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -360,7 +426,7 @@ func start_battle(enemy: String) -> void:
 			placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			enemy_sprite.add_child(placeholder_label)
 	
-	# -- 加载战斗背景图 --
+	# 加载战斗背景图
 	var bg_path: String = enemy_data.get("bg", "")
 	if bg_path != "":
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
@@ -378,8 +444,8 @@ func start_battle(enemy: String) -> void:
 	discard_pile.clear()
 	exhaust_pile.clear()
 	
-	# 清除旧卡牌UI
-	_card_base_y.clear()
+	_card_base_pos.clear()
+	_card_base_rot.clear()
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
@@ -387,16 +453,14 @@ func start_battle(enemy: String) -> void:
 	battle_turn = 0
 	result_panel.visible = false
 	end_turn_btn.disabled = false
+	_assault_interrupted = false
 	
 	battle_log.clear()
 	_log("[color=yellow]战斗开始！面对 %s[/color]" % enemy_data.get("name", "未知敌人"))
 	
-	# 记录当前战斗类型供结算使用
 	current_battle_node_type = GameState.next_node_type
-	
 	EventBus.battle_started.emit(enemy_id)
 	
-	# 开始第一回合
 	_start_player_turn()
 
 
@@ -406,45 +470,36 @@ func _start_player_turn() -> void:
 	battle_turn += 1
 	is_player_turn = true
 	current_mana = max_mana
-	player_block = 0  # 护盾回合开始重置
-	first_hit_reduced = false  # 重置五行旗标记
+	player_block = 0
+	first_hit_reduced = false
+	_assault_interrupted = false
 	
-	# 回合开始音效
 	AudioManager.play_sfx("turn_start")
 	
-	# 确保关键按钮可用
 	end_turn_btn.disabled = false
 	end_turn_btn.visible = true
 	elixir_btn.disabled = false
 	
-	# 清除旧法宝/灵宠主动技按钮，防止重复累积
 	_clear_active_skill_buttons()
-	
-	# 灵宠被动效果
 	_apply_spirit_passive()
-	
-	# 法宝被动效果（BLOCK类法宝如玉兔佩）
 	_apply_relic_passives_on_turn_start()
-	
-	# 处理玩家状态效果
 	_process_player_statuses_start()
 	
-	# 检查玩家是否因状态效果死亡（如内伤）
 	if player_hp_battle <= 0:
 		_on_battle_defeat()
 		return
 	
-	# 抽牌
 	var draw_count = GameState.get_draw_count()
 	for _i in range(draw_count):
 		_draw_card()
 	
-	# 敌人选择意图
 	_pick_enemy_intent()
-	
-	# 刷新法宝主动技和灵宠主动技按钮
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
+	
+	# 等一帧让容器获得正确尺寸后再排列
+	await get_tree().process_frame
+	_arrange_cards_in_arc()
 	
 	_update_ui()
 	_log("[color=cyan]--- 回合 %d (玩家) ---[/color]" % battle_turn)
@@ -455,7 +510,6 @@ func _draw_card() -> void:
 	if draw_pile.is_empty():
 		if discard_pile.is_empty():
 			return
-		# 洗入弃牌堆
 		draw_pile = RNGService.shuffle_array(discard_pile.duplicate())
 		discard_pile.clear()
 		_log("弃牌堆已洗入抽牌堆")
@@ -470,36 +524,38 @@ func _add_card_to_ui(card_id: String) -> void:
 	var card_data = ContentRegistry.get_card(card_id)
 	if card_data.is_empty():
 		return
-
-	# -- 卡牌类型颜色 --
-	var type_color: Color
-	match card_data.get("type", ""):
-		"ATTACK": type_color = Color(1, 0.6, 0.6)
-		"DEFEND": type_color = Color(0.6, 0.8, 1.0)
-		"SPELL": type_color = Color(0.7, 0.6, 1.0)
-		"DERIVED": type_color = Color(1.0, 0.8, 0.4)
-		"ASSAULT": type_color = Color(1.0, 0.4, 0.2)
-		_: type_color = Color(0.8, 0.8, 0.8)
-
-	# -- 卡牌根节点（clip_contents裁切溢出图片，实现cover效果） --
+	
+	var card_type: String = card_data.get("type", "ATTACK")
+	var type_color: Color = TYPE_COLORS.get(card_type, Color(0.8, 0.8, 0.8))
+	
+	# 卡牌类型标签文字
+	var type_label_text: String
+	match card_type:
+		"ATTACK": type_label_text = "攻击"
+		"DEFEND": type_label_text = "防御"
+		"SPELL": type_label_text = "效果"
+		"ASSAULT": type_label_text = "突击"
+		"DERIVED": type_label_text = "衍生"
+		_: type_label_text = card_type
+	
+	# 卡牌根节点
 	var card_root = Control.new()
-	card_root.custom_minimum_size = Vector2(234, 324)
+	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
-	card_root.z_index = card_ui_nodes.size()
 	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
-
-	# -- 3D立体阴影（偏移右下，营造叠放深度） --
+	
+	# 3D立体阴影
 	var card_shadow = Panel.new()
-	card_shadow.position = Vector2(6, 7)
-	card_shadow.size = Vector2(234, 324)
+	card_shadow.position = Vector2(5, 6)
+	card_shadow.size = Vector2(CARD_W, CARD_H)
 	var shadow_style = StyleBoxFlat.new()
 	shadow_style.bg_color = Color(0, 0, 0, 0.35)
 	shadow_style.set_corner_radius_all(18)
 	shadow_style.set_border_width_all(0)
 	card_shadow.add_theme_stylebox_override("panel", shadow_style)
 	card_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# -- 暗色底板（无图时也可见） --
+	
+	# 暗色底板
 	var card_bg = Panel.new()
 	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg_style = StyleBoxFlat.new()
@@ -508,12 +564,12 @@ func _add_card_to_ui(card_id: String) -> void:
 	bg_style.set_border_width_all(0)
 	card_bg.add_theme_stylebox_override("panel", bg_style)
 	card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# -- 插画（直接设置position/size，clip_contents裁切溢出） --
+	
+	# 插画
 	var illus_path: String = card_data.get("illustration", "")
 	var illus_rect = TextureRect.new()
 	illus_rect.position = Vector2(6, 6)
-	illus_rect.size = Vector2(222, 312)
+	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 100)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	if illus_path != "":
@@ -522,8 +578,8 @@ func _add_card_to_ui(card_id: String) -> void:
 			illus_rect.texture = tex
 		else:
 			push_warning("[BattleScene] 卡牌插画加载失败: %s" % illus_path)
-
-	# -- 边框叠加层（画在图片之上，透明底+类型色边框） --
+	
+	# 边框叠加层
 	var card_border = Panel.new()
 	card_border.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var border_style = StyleBoxFlat.new()
@@ -533,29 +589,38 @@ func _add_card_to_ui(card_id: String) -> void:
 	border_style.set_corner_radius_all(16)
 	card_border.add_theme_stylebox_override("panel", border_style)
 	card_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# -- 信息叠加层（半透明底，直接定位在卡牌底部） --
+	
+	# 类型标签（左上角小标签）
+	var type_tag = Label.new()
+	type_tag.text = type_label_text
+	type_tag.position = Vector2(10, 8)
+	type_tag.add_theme_font_size_override("font_size", 14)
+	type_tag.add_theme_color_override("font_color", type_color)
+	type_tag.add_theme_color_override("font_outline_color", Color.BLACK)
+	type_tag.add_theme_constant_override("outline_size", 2)
+	
+	# 信息叠加层
 	var info_panel = PanelContainer.new()
-	info_panel.position = Vector2(5, 274)
-	info_panel.size = Vector2(224, 45)
+	info_panel.position = Vector2(5, CARD_H - 50)
+	info_panel.size = Vector2(CARD_W - 10, 45)
 	var info_style = StyleBoxFlat.new()
 	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.85)
 	info_style.set_content_margin_all(5)
 	info_style.set_corner_radius_all(10)
 	info_panel.add_theme_stylebox_override("panel", info_style)
-
+	
 	var info_label = Label.new()
 	info_label.text = "%s\n%d真元 | %s" % [
 		card_data.get("name", "?"),
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-	info_label.add_theme_font_size_override("font_size", 16)
+	info_label.add_theme_font_size_override("font_size", 15)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_panel.add_child(info_label)
-
-	# 点击层（透明Button覆盖全卡，放在card_root层级而非PanelContainer内）
+	
+	# 点击层
 	var click_btn = Button.new()
 	click_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var transparent = StyleBoxFlat.new()
@@ -564,53 +629,63 @@ func _add_card_to_ui(card_id: String) -> void:
 	click_btn.add_theme_stylebox_override("hover", transparent)
 	click_btn.add_theme_stylebox_override("pressed", transparent)
 	click_btn.focus_mode = Control.FOCUS_NONE
-
-	card_root.tooltip_text = "%s (费%d): %s" % [
+	
+	card_root.tooltip_text = "%s (%s, 费%d): %s" % [
 		card_data.get("name", ""),
+		type_label_text,
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-
+	
 	click_btn.pressed.connect(_on_card_played.bind(card_id, card_root))
 	click_btn.mouse_entered.connect(_on_card_hover_enter.bind(card_root))
 	click_btn.mouse_exited.connect(_on_card_hover_exit.bind(card_root))
-	# 子节点添加顺序：阴影→底板→插画→边框→信息→按钮
+	
+	# 子节点添加顺序
 	card_root.add_child(card_shadow)
 	card_root.add_child(card_bg)
 	card_root.add_child(illus_rect)
 	card_root.add_child(card_border)
+	card_root.add_child(type_tag)
 	card_root.add_child(info_panel)
 	card_root.add_child(click_btn)
-
+	
 	hand_container.add_child(card_root)
 	card_ui_nodes.append(card_root)
 
 
-## -- 卡牌悬停动画（斗地主风格：浮起+放大+置顶） --
+## -- 卡牌悬停动画（弧形布局：上移+放大+置顶+复位旋转） --
 
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	_card_base_y[card] = card.position.y
-	# 悬停时z_index拉到最高，盖住所有其他卡牌
-	card.z_index = 100
+	var base_pos: Vector2 = _card_base_pos.get(card, card.position)
+	var base_rot: float = _card_base_rot.get(card, card.rotation_degrees)
+	
+	card.z_index = 200
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.08, 1.08), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", card.position.y - 25, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.12, 1.12), 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", base_pos.y - 40, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:x", base_pos.x, 0.08).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "rotation_degrees", 0.0, 0.12).set_ease(Tween.EASE_OUT)  # 悬停时归正
 	tween.tween_property(card, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 func _on_card_hover_exit(card: Control) -> void:
 	if not is_instance_valid(card):
-		_card_base_y.erase(card)
+		_card_base_pos.erase(card)
+		_card_base_rot.erase(card)
 		return
-	var base_y: float = _card_base_y.get(card, card.position.y + 25)
-	_card_base_y.erase(card)
-	# 还原z_index到原来的叠放顺序位置
+	var base_pos: Vector2 = _card_base_pos.get(card, card.position + Vector2(0, 40))
+	var base_rot: float = _card_base_rot.get(card, 0.0)
+	_card_base_pos.erase(card)
+	_card_base_rot.erase(card)
+	
 	var idx = card_ui_nodes.find(card)
-	card.z_index = idx if idx >= 0 else 0
+	card.z_index = 10 + abs(card_ui_nodes.size() / 2 - idx) if idx >= 0 else 0
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", base_y, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position", base_pos, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "rotation_degrees", base_rot, 0.12).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 
@@ -628,37 +703,52 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 		AudioManager.play_sfx("mana_fail")
 		return
 	
-	# 消耗真元
 	current_mana -= cost
 	
-	# 执行效果
+	# 执行卡牌效果
 	_execute_card_effects(card_data)
+	
+	# 突击卡牌额外效果：打断敌人效果意图
+	var card_type: String = card_data.get("type", "")
+	if card_type == "ASSAULT":
+		_handle_assault_interrupt()
 	
 	_log("打出 [color=white]%s[/color] (-%d真元)" % [card_data.get("name", ""), cost])
 	EventBus.card_played.emit(card_id)
 	AudioManager.play_sfx("card_play")
 	
-	# 移出手牌
 	hand.erase(card_id)
 	
-	# 处理消耗
 	if card_data.get("exhaust", false):
 		exhaust_pile.append(card_id)
 		_log("  [color=gray]%s 被消耗[/color]" % card_data.get("name", ""))
 	else:
 		discard_pile.append(card_id)
 	
-	# 移除UI
-	_card_base_y.erase(card_btn)
+	_card_base_pos.erase(card_btn)
+	_card_base_rot.erase(card_btn)
 	card_btn.queue_free()
 	card_ui_nodes.erase(card_btn)
 	
+	# 重新排列剩余卡牌
+	_arrange_cards_in_arc()
+	
 	_update_ui()
 	
-	# 检查敌人是否死亡
 	if enemy_hp <= 0:
 		_on_battle_victory()
 		return
+
+
+## 突击卡牌打断机制：取消敌人本回合的效果类意图
+func _handle_assault_interrupt() -> void:
+	var intent_kind: String = current_intent.get("kind", "")
+	if intent_kind == "BUFF" or intent_kind == "CAST":
+		_assault_interrupted = true
+		_log("  [color=orange]★ 突击打断！敌人效果意图被取消[/color]")
+		# 将意图替换为弱攻击
+		current_intent = {"kind": "ATTACK", "amount": 3, "display": "打断攻击 3"}
+		_update_ui()
 
 
 ## 执行卡牌效果
@@ -699,6 +789,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "SELF":
 				for _i in range(amount):
 					_draw_card()
+				_arrange_cards_in_arc()
 		"HEAL":
 			if target == "SELF":
 				player_hp_battle = min(player_max_hp_battle, player_hp_battle + amount)
@@ -709,7 +800,6 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				current_mana += amount
 				_log("  [color=cyan]+%d 真元[/color]" % amount)
 		"BREAK_BUFF":
-			# 突击卡牌：破除敌人所有强化效果
 			var buff_list: Array[String] = ["strength"]
 			var removed_count: int = 0
 			for buff_id in buff_list:
@@ -727,12 +817,16 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			var status_id = eff.get("status_id", "burn")
 			var status_target = eff.get("target", "ENEMY")
 			_apply_status(status_target, status_id, amount)
+		"APPLY_DEBUFF":
+			var debuff_id = eff.get("debuff_id", "")
+			var debuff_target = eff.get("target", "ENEMY")
+			if debuff_id != "":
+				_apply_status(debuff_target, debuff_id, amount)
 		"REMOVE_STATUS":
 			var status_id = eff.get("status_id", "")
 			var status_target = eff.get("target", "ENEMY")
 			_remove_status(status_target, status_id)
 		"DAMAGE_ALL":
-			# 简化：只对敌人
 			var bonus_all: int = _get_attack_bonus()
 			var total_all: int = amount + bonus_all
 			var actual = max(0, total_all - enemy_block)
@@ -771,7 +865,7 @@ func _process_player_statuses_start() -> void:
 	for status_id in player_statuses:
 		var data = player_statuses[status_id]
 		match status_id:
-			"neishang":  # 内伤：每回合开始 -2 HP
+			"neishang":
 				player_hp_battle -= 2
 				_log("[color=purple]内伤发作 -2 HP[/color]")
 				data["turns_left"] = data.get("turns_left", 0) - 1
@@ -787,9 +881,9 @@ func _process_enemy_statuses_start() -> void:
 		var data = enemy_statuses[status_id]
 		var dmg: int = 0
 		match status_id:
-			"burn":  # 点燃：每回合 -2 HP
+			"burn":
 				dmg = 2
-			"poison":  # 中毒：每回合 -stacks HP，stacks-1
+			"poison":
 				dmg = data["stacks"]
 				data["stacks"] -= 1
 				if data["stacks"] <= 0:
@@ -833,14 +927,12 @@ func _apply_relic_passives_on_turn_start() -> void:
 
 func _get_attack_bonus() -> int:
 	var bonus: int = 0
-	# 法宝被动 ATTACK_BONUS
 	for relic_id in GameState.relics_equipped:
 		var relic = ContentRegistry.get_relic(relic_id)
 		if relic:
 			for eff in relic.get("passive_effects", []):
 				if eff.get("kind") == "ATTACK_BONUS":
 					bonus += eff.get("amount", 0)
-	# 玩家 strength 状态
 	if player_statuses.has("strength"):
 		bonus += player_statuses["strength"].get("stacks", 0)
 	return bonus
@@ -856,35 +948,36 @@ func _on_end_turn() -> void:
 	elixir_btn.disabled = true
 	AudioManager.play_sfx("end_turn")
 	
-	# 弃掉手牌
 	for card_id in hand:
 		discard_pile.append(card_id)
 	hand.clear()
-	_card_base_y.clear()
+	_card_base_pos.clear()
+	_card_base_rot.clear()
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
 	_clear_active_skill_buttons()
 	
-	# 敌人回合
 	_start_enemy_turn()
 
 
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
 	
-	# 处理敌人状态（先结算DOT，消耗护盾）
 	_process_enemy_statuses_start()
-	
-	# 敌人护盾回合重置（DOT结算后再重置）
 	enemy_block = 0
 	
 	if enemy_hp <= 0:
 		_on_battle_victory()
 		return
 	
-	# 执行敌人意图
-	_execute_enemy_intent()
+	# 如果突击已打断，执行弱攻击代替效果意图
+	if _assault_interrupted:
+		_log("  [color=orange]敌人效果被突击打断，只能弱攻击[/color]")
+		# 使用被替换后的弱攻击意图
+		_execute_enemy_intent()
+	else:
+		_execute_enemy_intent()
 	
 	_update_ui()
 	
@@ -892,7 +985,6 @@ func _start_enemy_turn() -> void:
 		_on_battle_defeat()
 		return
 	
-	# 下一回合（安全等待，防止场景切换时崩溃）
 	if is_instance_valid(self):
 		await get_tree().create_timer(0.5).timeout
 		if is_instance_valid(self):
@@ -904,14 +996,12 @@ func _pick_enemy_intent() -> void:
 		current_intent = {"kind": "ATTACK", "amount": 5, "display": "攻击 5"}
 		return
 	
-	# 简单AI：按顺序轮换
 	match enemy_ai_type:
 		"aggressive":
 			intent_index = intent_index % enemy_intents.size()
 		"defensive":
 			intent_index = intent_index % enemy_intents.size()
 		"boss":
-			# Boss特殊逻辑：HP<50%切换到二阶段
 			if enemy_hp < enemy_max_hp * 0.5 and intent_index < int(enemy_intents.size() / 2):
 				intent_index = int(enemy_intents.size() / 2)
 			else:
@@ -923,7 +1013,7 @@ func _pick_enemy_intent() -> void:
 		current_intent = enemy_intents[intent_index]
 	else:
 		current_intent = enemy_intents[0]
-
+	
 	intent_index = (intent_index + 1) % enemy_intents.size()
 
 
@@ -954,7 +1044,6 @@ func _execute_enemy_intent() -> void:
 			EventBus.block_gained.emit("enemy", amount)
 			AudioManager.play_sfx("shield_block")
 		"BUFF":
-			# 简化：增加力量状态
 			_apply_status("ENEMY", "strength", amount)
 			_log("%s [color=yellow]强化 +%d 力量[/color]" % [enemy_data.get("name", "敌人"), amount])
 		"CAST":
@@ -972,7 +1061,6 @@ func _execute_enemy_intent() -> void:
 			_show_damage_number(actual, "player", "normal")
 		"UNKNOWN":
 			_log("%s 的意图不明..." % enemy_data.get("name", "敌人"))
-			# 未知意图也有概率攻击
 			if RNGService.chance(0.3):
 				var total_unk: int = amount
 				if enemy_statuses.has("strength"):
@@ -987,7 +1075,6 @@ func _execute_enemy_intent() -> void:
 ## -- 战斗结算 --
 
 func _on_battle_victory() -> void:
-	# 防止重复调用
 	if not is_player_turn and result_panel.visible:
 		return
 	is_player_turn = false
@@ -996,31 +1083,25 @@ func _on_battle_victory() -> void:
 	EventBus.battle_ended.emit(true, enemy_id)
 	AudioManager.play_sfx("victory")
 	
-	# 计算掉落（直接使用敌人drops数据）
 	var drops_data = enemy_data.get("drops", {})
 	var lingqi_gained = drops_data.get("lingqi", 0)
 	
-	# 结算
 	GameState.total_battles += 1
 	GameState.lingqi += lingqi_gained
 	
-	# 战斗奖励：回5HP
 	var heal_amount = min(5, player_max_hp_battle - player_hp_battle)
 	player_hp_battle += heal_amount
 	GameState.hp = player_hp_battle
 	
-	# 更新功法战斗计数
 	for tech_data in GameState.techniques:
 		tech_data["battles_since_last_bt"] = tech_data.get("battles_since_last_bt", 0) + 1
 	
 	SaveService.save_game()
 	
-	# 显示结果
 	result_title.text = "⚔ 战斗胜利！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
 	var details = "获得灵气: +%d\n恢复HP: +%d\n" % [lingqi_gained, heal_amount]
 	
-	# 掉落物品
 	var dropped_cards: Array = drops_data.get("cards", [])
 	var dropped_relics: Array = drops_data.get("relics", [])
 	var dropped_elixirs: Array = drops_data.get("elixirs", [])
@@ -1048,7 +1129,6 @@ func _on_battle_victory() -> void:
 
 
 func _on_battle_defeat() -> void:
-	# 防止重复调用
 	if result_panel.visible:
 		return
 	is_player_turn = false
@@ -1057,7 +1137,6 @@ func _on_battle_defeat() -> void:
 	EventBus.battle_ended.emit(false, enemy_id)
 	AudioManager.play_sfx("defeat")
 	
-	# 进入逃走判定
 	var is_boss = enemy_data.get("tags", []).has("boss")
 	var escape_rate = GameState.get_escape_rate(is_boss)
 	
@@ -1067,7 +1146,6 @@ func _on_battle_defeat() -> void:
 	var details = "逃走成功率: %.0f%%\n\n" % (escape_rate * 100)
 	
 	if RNGService.chance(escape_rate):
-		# 逃走成功
 		details += "逃走成功！\n"
 		player_hp_battle = max(1, int(player_max_hp_battle * 0.3))
 		GameState.hp = player_hp_battle
@@ -1076,7 +1154,6 @@ func _on_battle_defeat() -> void:
 		if is_boss:
 			details += "降回上一境界"
 		else:
-			# 实际添加轻伤debuff
 			GameState.debuffs.append({"id": "qing_shang", "stacks": 1})
 			SaveService.save_game()
 			details += "获得[轻伤] debuff"
@@ -1084,7 +1161,6 @@ func _on_battle_defeat() -> void:
 		result_details.text = details
 		result_panel.visible = true
 	else:
-		# 逃走失败 = 彻底陨落
 		details += "逃走失败...\n\n[color=red]彻底陨落！此生至此。[/color]"
 		result_details.text = details
 		GameState.is_dead = true
@@ -1093,7 +1169,6 @@ func _on_battle_defeat() -> void:
 
 
 func _on_continue() -> void:
-	# Boss战后触发post_boss剧情
 	if current_battle_node_type == "BOSS" and ContentRegistry.events.has("post_boss"):
 		var played = GameState.variables.get("played_events", [])
 		if "post_boss" not in played:
@@ -1104,14 +1179,12 @@ func _on_continue() -> void:
 	if GameState.is_dead:
 		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
 	else:
-		# 非Boss战斗后推进层数
 		if current_battle_node_type != "BOSS":
 			var realm = ContentRegistry.get_realm(GameState.realm_id)
 			var total_layers: int = realm.get("total_layers", 20)
 			GameState.realm_layer = min(GameState.realm_layer + 1, total_layers)
 			EventBus.realm_layer_changed.emit(GameState.realm_layer)
 			SaveService.save_game()
-			# 检查是否有进度剧情需要触发
 			var story_evt = _find_progress_story_event()
 			if not story_evt.is_empty():
 				GameState.variables["force_story_event"] = story_evt
@@ -1120,7 +1193,6 @@ func _on_continue() -> void:
 		get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 
 
-## 查找当前进度匹配的剧情事件
 func _find_progress_story_event() -> String:
 	var battles = GameState.total_battles
 	var played = GameState.variables.get("played_events", [])
@@ -1171,7 +1243,6 @@ func _update_ui() -> void:
 	enemy_hp_bar.value = enemy_hp
 	enemy_hp_text.text = "HP: %d/%d" % [enemy_hp, enemy_max_hp]
 	
-	# 意图显示
 	var intent_display = current_intent.get("display", "")
 	if intent_display.is_empty():
 		match current_intent.get("kind", ""):
@@ -1183,17 +1254,14 @@ func _update_ui() -> void:
 			_: intent_display = "???"
 	enemy_intent_label.text = "意图: " + intent_display
 	
-	# 血条颜色
 	if enemy_hp < enemy_max_hp * 0.3:
 		enemy_hp_bar.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
 	else:
 		enemy_hp_bar.remove_theme_color_override("font_color")
 	
-	# 状态效果显示
 	enemy_status_label.text = _format_statuses(enemy_statuses)
 	player_status_label.text = _format_statuses(player_statuses)
 	
-	# 真元为0且无手牌时提示
 	if is_player_turn and current_mana == 0 and hand.is_empty():
 		end_turn_btn.text = "结束回合 (无牌可出)"
 	else:
@@ -1217,6 +1285,7 @@ func _get_status_name(sid: String) -> String:
 		"burn": return "燃"
 		"poison": return "毒"
 		"neishang": return "伤"
+		"bingdong": return "冰"
 		_: return sid.substr(0, 2)
 
 
@@ -1224,7 +1293,6 @@ func _log(text: String) -> void:
 	if not is_instance_valid(battle_log):
 		return
 	battle_log.append_text(text + "\n")
-	# 自动滚动到底部（安全等待）
 	if battle_log.is_inside_tree():
 		await get_tree().process_frame
 		if is_instance_valid(battle_log):
@@ -1253,7 +1321,7 @@ func _apply_first_hit_reduce(total_dmg: int) -> int:
 
 ## -- 清除动态创建的法宝/灵宠按钮 --
 func _clear_active_skill_buttons() -> void:
-	var parent = hand_container.get_parent()
+	var parent = hand_container.get_parent().get_parent()  # HandArea
 	var old_btns: Array[Control] = []
 	for child in parent.get_children():
 		if child is Button and (child.name.begins_with("ActiveSkillBtn") or child.name == "SpiritSkillBtn"):
@@ -1264,12 +1332,9 @@ func _clear_active_skill_buttons() -> void:
 
 
 ## -- 法宝主动技 --
-var relic_cooldowns: Dictionary = {}  # relic_id -> cooldown_remaining
+var relic_cooldowns: Dictionary = {}
 
 func _refresh_active_skill_buttons() -> void:
-	# 清除旧按钮（由 _start_player_turn 统一调用 _clear_active_skill_buttons）
-	
-	# 减少冷却
 	var to_erase: Array[String] = []
 	for rid in relic_cooldowns:
 		relic_cooldowns[rid] -= 1
@@ -1278,7 +1343,6 @@ func _refresh_active_skill_buttons() -> void:
 	for rid in to_erase:
 		relic_cooldowns.erase(rid)
 	
-	# 为有主动技的法宝创建按钮
 	for relic_id in GameState.relics_equipped:
 		var relic = ContentRegistry.get_relic(relic_id)
 		if relic.is_empty():
@@ -1298,8 +1362,12 @@ func _refresh_active_skill_buttons() -> void:
 		if on_cooldown:
 			btn.modulate.a = 0.5
 		btn.pressed.connect(_on_use_active_skill.bind(relic_id))
-		hand_container.get_parent().add_child(btn)
-		btn.position = Vector2(end_turn_btn.position.x - 160, end_turn_btn.position.y)
+		# 挂到BattleScene根节点上（避免弧形排列干扰）
+		add_child(btn)
+		btn.position = Vector2(
+			end_turn_btn.global_position.x - 160,
+			end_turn_btn.global_position.y
+		)
 
 
 func _on_use_active_skill(relic_id: String) -> void:
@@ -1318,26 +1386,20 @@ func _on_use_active_skill(relic_id: String) -> void:
 		_log("[color=red]灵气不足！需要 %d[/color]" % lingqi_cost)
 		return
 	
-	# 设置冷却
 	relic_cooldowns[relic_id] = cd
-	
-	# 扣灵气
 	if lingqi_cost > 0:
 		GameState.lingqi -= lingqi_cost
 	
-	# 执行效果
 	for eff in effects:
 		_execute_effect(eff)
 	
 	_log("使用法宝 [color=gold]%s[/color] 主动技 (CD%d回合)" % [relic.get("name", "法宝"), cd])
 	EventBus.card_played.emit(relic_id)
 	_update_ui()
-	# 刷新所有按钮
 	_clear_active_skill_buttons()
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
 	
-	# 检查敌人是否死亡
 	if enemy_hp <= 0:
 		_on_battle_victory()
 
@@ -1346,8 +1408,6 @@ func _on_use_active_skill(relic_id: String) -> void:
 var spirit_cooldown: int = 0
 
 func _refresh_spirit_skill_button() -> void:
-	# 清除旧按钮（由 _start_player_turn 统一调用 _clear_active_skill_buttons）
-	
 	if GameState.spirit_id.is_empty():
 		return
 	var spirit = ContentRegistry.get_spirit(GameState.spirit_id)
@@ -1370,8 +1430,11 @@ func _refresh_spirit_skill_button() -> void:
 	if on_cooldown:
 		btn.modulate.a = 0.5
 	btn.pressed.connect(_on_use_spirit_skill.bind())
-	hand_container.get_parent().add_child(btn)
-	btn.position = Vector2(end_turn_btn.position.x + 280, end_turn_btn.position.y)
+	add_child(btn)
+	btn.position = Vector2(
+		end_turn_btn.global_position.x + 120,
+		end_turn_btn.global_position.y
+	)
 
 
 func _on_use_spirit_skill() -> void:
@@ -1394,7 +1457,6 @@ func _on_use_spirit_skill() -> void:
 	
 	_log("灵宠 [color=cyan]%s[/color] 发动主动技 (CD%d回合)" % [spirit.get("name", "灵宠"), cd])
 	_update_ui()
-	# 刷新所有按钮
 	_clear_active_skill_buttons()
 	_refresh_active_skill_buttons()
 	_refresh_spirit_skill_button()
@@ -1412,7 +1474,6 @@ func _on_elixir_button() -> void:
 		_log("[color=gray]没有灵药可用[/color]")
 		return
 	
-	# 使用第一个可在战斗中使用的灵药
 	var used = false
 	for i in range(GameState.elixirs.size()):
 		var e = GameState.elixirs[i]
@@ -1460,6 +1521,5 @@ func _execute_battle_elixir_effect(eff: Dictionary) -> void:
 			GameState.lingqi += amount
 			_log("  [color=yellow]+%d 灵气[/color]" % amount)
 		"BREAKTHROUGH_BONUS":
-			# 战斗中使用破障丹增加突破率
 			_log("  [color=gold]破障丹生效！下次冲击成功率+20%%[/color]")
 			GameState.variables["breakthrough_bonus_active"] = true

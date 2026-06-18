@@ -2,3 +2,4 @@ res://scripts/boot_screen.gd
 res://scripts/battle/battle_scene.gd
 res://scripts/autoload/game_state.gd
 res://scripts/world_map.gd
+res://scripts/story_scene.gd
