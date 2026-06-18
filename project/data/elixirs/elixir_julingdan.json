@@ -1,0 +1,10 @@
+{
+  "id": "elixir_julingdan",
+  "name": "聚灵丹",
+  "type": "elixir",
+  "description": "下场战斗开始时额外获得2真元",
+  "effects": [
+    {"kind": "MANA_GAIN_NEXT_BATTLE", "amount": 2}
+  ],
+  "illustration": "res://assets/art/elixir/elixir_julingdan.png"
+}

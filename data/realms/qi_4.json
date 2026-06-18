@@ -1,0 +1,14 @@
+{
+  "id": "qi_4",
+  "name": "练气圆满",
+  "stage": "qi",
+  "layer": 4,
+  "total_layers": 20,
+  "max_hp": 75,
+  "base_mana": 4,
+  "breakthrough_lingqi": 50,
+  "base_success_rate": 0.6,
+  "description": "练气圆满，筑基关口",
+  "cards_per_turn": 5,
+  "boss": "boss_liangi"
+}

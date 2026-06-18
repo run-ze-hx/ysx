@@ -1,0 +1,15 @@
+{
+  "id": "shujing",
+  "name": "树精",
+  "tags": ["common", "beast", "qi"],
+  "max_hp": 40,
+  "ai": "defensive",
+  "sprite": "res://assets/art/enemy/shujing.png",
+  "bg": "res://assets/art/bg/ancient_forest.png",
+  "intents": [
+    {"kind": "DEFEND", "amount": 8, "target": "SELF", "display": "树皮硬化 8"},
+    {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "枝鞭横扫 5"},
+    {"kind": "DEFEND", "amount": 6, "target": "SELF", "display": "扎根凝护 6"}
+  ],
+  "drops": {"lingqi": 8, "cards": [], "relics": [], "elixirs": []}
+}

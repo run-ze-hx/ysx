@@ -1,15 +1,14 @@
 {
-	"id": "xuanwudun",
-	"name": "玄武盾",
-	"description": "获得8点护盾",
-	"flavor_text": "玄武之力，固若金汤。",
-	"cost": 2,
-	"type": "DEFEND",
-	"tags": ["block"],
-	"effects": [
-		{"kind": "BLOCK", "amount": 8, "target": "SELF"}
-	],
-	"rarity": "UNCOMMON",
-	"exhaust": false,
-	"illustration": ""
+  "id": "xuanwudun",
+  "name": "玄武盾",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "获得8护盾，反弹2点伤害",
+  "effects": [
+    {"kind": "BLOCK", "amount": 8, "target": "SELF"},
+    {"kind": "DAMAGE", "amount": 2, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/xuanwudun.png"
 }

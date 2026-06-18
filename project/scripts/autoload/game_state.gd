@@ -11,7 +11,7 @@ var next_enemy_id: String = ""
 var next_node_type: String = ""
 
 # -- 境界 --
-var realm_id: String = "liangi"
+var realm_id: String = "qi_1"
 var realm_layer: int = 1
 var total_battles: int = 0
 
@@ -51,16 +51,17 @@ func new_game(new_seed: int = -1) -> void:
 		new_seed = randi()
 	reset()
 	seed_value = new_seed
-	realm_id = "liangi"
+	realm_id = "qi_1"
 	realm_layer = 1
 	hp = 30
 	max_hp = 30
 	lingqi = 0
-	# 初始牌组：火球术×3, 金钟罩×3, 凝神×2, 突刺×2
+	# 初始牌组：火球术×3, 金钟罩×3, 凝神×2, 突刺×2, 灵力冲击×1
 	deck = ["fireball", "fireball", "fireball",
 			"jinzhongzhao", "jinzhongzhao", "jinzhongzhao",
 			"ningshen", "ningshen",
-			"tuci", "tuci"]
+			"tuci", "tuci",
+			"spirit_strike"]
 	# 初始功法
 	techniques = [
 		{"id": "jingxinjue", "level": 0, "battles_since_last_bt": 0},
@@ -238,7 +239,7 @@ func serialize() -> Dictionary:
 ## 反序列化（读档）
 func deserialize(data: Dictionary) -> void:
 	seed_value = data.get("seed_value", 0)
-	realm_id = data.get("realm_id", "liangi")
+	realm_id = data.get("realm_id", "qi_1")
 	realm_layer = data.get("realm_layer", 1)
 	total_battles = data.get("total_battles", 0)
 	hp = data.get("hp", 30)

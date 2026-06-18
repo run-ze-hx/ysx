@@ -1,0 +1,10 @@
+{
+  "id": "elixir_tieguodan",
+  "name": "铁骨丹",
+  "type": "elixir",
+  "description": "下场战斗开始时获得5护盾",
+  "effects": [
+    {"kind": "BLOCK_NEXT_BATTLE", "amount": 5}
+  ],
+  "illustration": "res://assets/art/elixir/elixir_tieguodan.png"
+}

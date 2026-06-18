@@ -1,16 +1,14 @@
 {
-	"id": "lingqiyongdong",
-	"name": "灵气涌动",
-	"description": "获得2真元，抽1张牌",
-	"flavor_text": "灵气涌动，如潮如汐。",
-	"cost": 0,
-	"type": "SPELL",
-	"tags": ["mana", "draw"],
-	"effects": [
-		{"kind": "ADD_MANA", "amount": 2, "target": "SELF"},
-		{"kind": "DRAW", "amount": 1, "target": "SELF"}
-	],
-	"rarity": "RARE",
-	"exhaust": false,
-	"illustration": ""
+  "id": "lingqiyongdong",
+  "name": "灵气涌动",
+  "type": "SPELL",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 0,
+  "description": "获得2真元，抽2张牌",
+  "effects": [
+    {"kind": "MANA_GAIN", "amount": 2},
+    {"kind": "DRAW", "amount": 2}
+  ],
+  "illustration": "res://assets/art/card/lingqiyongdong.png"
 }

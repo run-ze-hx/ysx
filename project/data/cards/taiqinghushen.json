@@ -1,16 +1,14 @@
 {
-	"id": "taiqinghushen",
-	"name": "太清护身",
-	"description": "获得4点护盾，抽1张牌",
-	"flavor_text": "太清之气，护体安神。",
-	"cost": 1,
-	"type": "DEFEND",
-	"tags": ["block", "draw"],
-	"effects": [
-		{"kind": "BLOCK", "amount": 4, "target": "SELF"},
-		{"kind": "DRAW", "amount": 1, "target": "SELF"}
-	],
-	"rarity": "UNCOMMON",
-	"exhaust": false,
-	"illustration": ""
+  "id": "taiqinghushen",
+  "name": "太清护身",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "获得6护盾，获得1真元",
+  "effects": [
+    {"kind": "BLOCK", "amount": 6, "target": "SELF"},
+    {"kind": "MANA_GAIN", "amount": 1}
+  ],
+  "illustration": "res://assets/art/card/taiqinghushen.png"
 }

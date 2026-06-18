@@ -2,6 +2,7 @@ extends Control
 ## 叙事场景 - 支持进度触发 + 分支选择
 
 @onready var background: ColorRect = $Background
+@onready var character_portrait: TextureRect = $CharacterPortrait
 @onready var speaker_label: Label = $SpeakerLabel
 @onready var text_label: RichTextLabel = $TextLabel
 @onready var choices_container: VBoxContainer = $ChoicesContainer
@@ -172,6 +173,28 @@ func _show_frame() -> void:
 		speaker_label.text = "— 旁白 —"
 	else:
 		speaker_label.text = speaker
+	
+	# 根据说话人控制修仙女子立绘显示
+	var show_character: bool = false
+	if speaker.is_empty() or speaker == "旁白":
+		show_character = true
+	elif speaker == "你" or speaker == "主角" or speaker == "小友":
+		show_character = true
+	elif speaker == "老者" or speaker == "师父" or speaker == "长老":
+		show_character = false  # 对方说话时隐藏主角立绘
+	else:
+		show_character = false
+	
+	if show_character:
+		# 淡入立绘
+		character_portrait.visible = true
+		var tween = create_tween()
+		tween.tween_property(character_portrait, "modulate:a", 0.85, 0.4).set_trans(Tween.TRANS_LINEAR)
+	else:
+		# 淡出立绘
+		var tween = create_tween()
+		tween.tween_property(character_portrait, "modulate:a", 0.0, 0.3).set_trans(Tween.TRANS_LINEAR)
+		tween.tween_callback(func(): character_portrait.visible = false)
 	
 	# 开始打字机效果
 	full_text = text

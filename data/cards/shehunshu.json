@@ -1,0 +1,14 @@
+{
+  "id": "shehunshu",
+  "name": "摄魂术",
+  "type": "SPELL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "造成4点伤害，抽1张牌",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 4, "target": "ENEMY"},
+    {"kind": "DRAW", "amount": 1}
+  ],
+  "illustration": "res://assets/art/card/shehunshu.png"
+}

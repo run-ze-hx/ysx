@@ -1,0 +1,14 @@
+{
+  "id": "qi_2",
+  "name": "练气中期",
+  "stage": "qi",
+  "layer": 2,
+  "total_layers": 20,
+  "max_hp": 65,
+  "base_mana": 3,
+  "breakthrough_lingqi": 50,
+  "base_success_rate": 0.6,
+  "description": "灵气运转自如，可御简单法术",
+  "cards_per_turn": 5,
+  "boss": "qianniansheyao"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "spirit_strike",
+  "name": "灵力冲击",
+  "type": "ASSAULT",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "破除敌人力量强化，造成4点伤害",
+  "effects": [
+    {"kind": "REMOVE_STATUS", "status_id": "strength", "target": "ENEMY"},
+    {"kind": "DAMAGE", "amount": 4, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/spirit_strike.png"
+}

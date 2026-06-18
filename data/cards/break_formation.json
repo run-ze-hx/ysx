@@ -1,0 +1,14 @@
+{
+  "id": "break_formation",
+  "name": "破阵突袭",
+  "type": "ASSAULT",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 2,
+  "description": "破除敌人所有强化效果，造成6点伤害",
+  "effects": [
+    {"kind": "BREAK_BUFF", "target": "ENEMY"},
+    {"kind": "DAMAGE", "amount": 6, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/break_formation.png"
+}

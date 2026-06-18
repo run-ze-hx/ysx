@@ -1,0 +1,13 @@
+{
+  "id": "wuxingpo",
+  "name": "五行破",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "all",
+  "cost": 3,
+  "description": "造成12点伤害，无视护盾",
+  "effects": [
+    {"kind": "DAMAGE_PIERCE", "amount": 12, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/wuxingpo.png"
+}

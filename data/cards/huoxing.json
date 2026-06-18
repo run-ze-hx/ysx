@@ -1,0 +1,14 @@
+{
+  "id": "huoxing",
+  "name": "火星",
+  "type": "DERIVED",
+  "rarity": "COMMON",
+  "element": "fire",
+  "cost": 0,
+  "description": "造成2点伤害（衍生卡，用后消耗）",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 2, "target": "ENEMY"}
+  ],
+  "exhaust": true,
+  "illustration": "res://assets/art/card/huoxing.png"
+}

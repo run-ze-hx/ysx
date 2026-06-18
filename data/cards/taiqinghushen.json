@@ -1,0 +1,14 @@
+{
+  "id": "taiqinghushen",
+  "name": "太清护身",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "获得6护盾，获得1真元",
+  "effects": [
+    {"kind": "BLOCK", "amount": 6, "target": "SELF"},
+    {"kind": "MANA_GAIN", "amount": 1}
+  ],
+  "illustration": "res://assets/art/card/taiqinghushen.png"
+}

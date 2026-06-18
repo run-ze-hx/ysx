@@ -1,0 +1,14 @@
+{
+  "id": "qi_1",
+  "name": "练气初期",
+  "stage": "qi",
+  "layer": 1,
+  "total_layers": 20,
+  "max_hp": 60,
+  "base_mana": 3,
+  "breakthrough_lingqi": 50,
+  "base_success_rate": 0.6,
+  "description": "初入门径，灵气初感",
+  "cards_per_turn": 5,
+  "boss": "boss_liangi"
+}

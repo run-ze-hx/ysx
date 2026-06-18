@@ -1,0 +1,8 @@
+{
+  "id": "spirit_xiaoling",
+  "name": "小灵",
+  "description": "一只跟随修行者的灵宠火狐，战斗结束时提供1点治疗",
+  "effect": "HEAL_AFTER_BATTLE",
+  "amount": 1,
+  "illustration": "res://assets/art/spirit/spirit_xiaoling.png"
+}

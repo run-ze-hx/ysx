@@ -1,15 +1,13 @@
 {
-	"id": "leitingzhan",
-	"name": "雷霆斩",
-	"description": "造成10点雷伤",
-	"flavor_text": "雷霆万钧，一剑斩天。",
-	"cost": 3,
-	"type": "ATTACK",
-	"tags": ["lightning"],
-	"effects": [
-		{"kind": "DAMAGE", "amount": 10, "target": "ENEMY", "damage_type": "lightning"}
-	],
-	"rarity": "UNCOMMON",
-	"exhaust": false,
-	"illustration": "res://assets/art/card/leitingzhan.png"
+  "id": "leitingzhan",
+  "name": "雷霆斩",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "lightning",
+  "cost": 2,
+  "description": "造成10点伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 10, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/leitingzhan.png"
 }

@@ -1,0 +1,8 @@
+{
+  "id": "tech_qixin",
+  "name": "凝心诀",
+  "description": "每回合开始时获得1真元",
+  "effect": "MANA_PER_TURN",
+  "amount": 1,
+  "illustration": "res://assets/art/technique/tech_qixin.png"
+}

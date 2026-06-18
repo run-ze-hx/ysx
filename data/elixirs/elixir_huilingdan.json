@@ -1,0 +1,10 @@
+{
+  "id": "elixir_huilingdan",
+  "name": "回灵丹",
+  "type": "elixir",
+  "description": "恢复15点生命值",
+  "effects": [
+    {"kind": "HEAL", "amount": 15, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/elixir/elixir_huilingdan.png"
+}

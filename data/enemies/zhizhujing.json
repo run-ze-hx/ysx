@@ -1,0 +1,15 @@
+{
+  "id": "zhizhujing",
+  "name": "蜘蛛精",
+  "tags": ["common", "beast", "qi"],
+  "max_hp": 32,
+  "ai": "defensive",
+  "sprite": "res://assets/art/enemy/zhizhujing.png",
+  "bg": "res://assets/art/bg/cave_dark.png",
+  "intents": [
+    {"kind": "DEFEND", "amount": 5, "target": "SELF", "display": "蛛网护体 5"},
+    {"kind": "ATTACK", "amount": 4, "target": "PLAYER", "display": "毒丝缠绕 4"},
+    {"kind": "CAST", "amount": 3, "target": "PLAYER", "display": "施毒 3", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 2, "target": "ENEMY"}]}
+  ],
+  "drops": {"lingqi": 7, "cards": [], "relics": [], "elixirs": []}
+}

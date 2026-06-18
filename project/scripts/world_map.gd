@@ -77,7 +77,7 @@ func _generate_layer_nodes(layer: int, total: int) -> Array[Dictionary]:
 		nodes.append({
 			"id": "boss_node",
 			"type": "BOSS",
-			"enemy_id": realm.get("boss_id", "magic_robber"),
+			"enemy_id": realm.get("boss", "boss_liangi"),
 			"label": "⚔ 瓶颈Boss",
 			"description": "冲击瓶颈的最终试炼！",
 			"color": Color(0.8, 0.2, 0.2),
@@ -95,12 +95,12 @@ func _generate_layer_nodes(layer: int, total: int) -> Array[Dictionary]:
 		})
 	elif layer % 5 == 0 and layer > 0:
 		# 每5层精英战
-		var elite_enemies = ["snake_demon", "evil_cultivator"]
+		var elite_enemies = ["qianniansheyao", "xieuxiasanxiu"]
 		var e_id = RNGService.pick_random(elite_enemies)
 		nodes.append({
 			"id": "elite_%d" % layer,
 			"type": "ELITE",
-			"enemy_id": e_id if e_id else "snake_demon",
+			"enemy_id": e_id if e_id else "qianniansheyao",
 			"label": "💀 精英战",
 			"description": "强大的敌人拦住了去路",
 			"color": Color(0.7, 0.4, 0.1),
@@ -118,11 +118,11 @@ func _generate_layer_nodes(layer: int, total: int) -> Array[Dictionary]:
 		})
 	else:
 		# 普通层：提供战斗节点 + 偶尔事件
-		var normal_enemies = ["wolf_demon", "spider_spirit", "tree_spirit", 
-							   "stone_gargoyle", "wind_demon", "water_ghost",
-							   "fire_crow", "bandit"]
+		var normal_enemies = ["shanlangyao", "zhizhujing", "shujing",
+							   "shixianggui", "fengmo", "shuigui",
+							   "huoya", "tufeixiushi"]
 		var enemy_id = RNGService.pick_random(normal_enemies)
-		if enemy_id == null: enemy_id = "wolf_demon"
+		if enemy_id == null: enemy_id = "shanlangyao"
 		
 		nodes.append({
 			"id": "battle_%d" % layer,

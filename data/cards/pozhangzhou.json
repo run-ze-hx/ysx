@@ -1,0 +1,14 @@
+{
+  "id": "pozhangzhou",
+  "name": "破障咒",
+  "type": "SPELL",
+  "rarity": "RARE",
+  "element": "fire",
+  "cost": 2,
+  "description": "移除敌人所有护盾，造成6点伤害",
+  "effects": [
+    {"kind": "REMOVE_BLOCK", "target": "ENEMY"},
+    {"kind": "DAMAGE", "amount": 6, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/pozhangzhou.png"
+}

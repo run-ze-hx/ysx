@@ -1,0 +1,14 @@
+{
+  "id": "wuxinglunzhuan",
+  "name": "五行轮转",
+  "type": "DEFEND",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 2,
+  "description": "获得10护盾，手牌中每有一种元素类型+2护盾",
+  "effects": [
+    {"kind": "BLOCK", "amount": 10, "target": "SELF"},
+    {"kind": "BLOCK_PER_ELEMENT", "amount": 2, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/wuxinglunzhuan.png"
+}

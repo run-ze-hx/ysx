@@ -1,0 +1,8 @@
+{
+  "id": "spirit_yunhe",
+  "name": "云鹤",
+  "description": "一只灵鹤，每场战斗抽牌阶段额外抽1张牌",
+  "effect": "EXTRA_DRAW",
+  "amount": 1,
+  "illustration": "res://assets/art/spirit/spirit_yunhe.png"
+}

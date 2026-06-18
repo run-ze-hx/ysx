@@ -1,0 +1,8 @@
+{
+  "id": "tech_jianqi",
+  "name": "剑气诀",
+  "description": "攻击卡伤害+1",
+  "effect": "ATTACK_DAMAGE_BOOST",
+  "amount": 1,
+  "illustration": "res://assets/art/technique/tech_jianqi.png"
+}

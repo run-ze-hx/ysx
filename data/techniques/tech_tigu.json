@@ -1,0 +1,8 @@
+{
+  "id": "tech_tigu",
+  "name": "锻体诀",
+  "description": "最大生命+10",
+  "effect": "MAX_HP_BOOST",
+  "amount": 10,
+  "illustration": "res://assets/art/technique/tech_tigu.png"
+}

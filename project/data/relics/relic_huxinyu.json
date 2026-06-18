@@ -1,0 +1,11 @@
+{
+  "id": "relic_huxinyu",
+  "name": "护心玉",
+  "tags": ["uncommon", "relic"],
+  "type": "PASSIVE",
+  "description": "受到致命伤害时，回复10点生命（每场战斗限一次）",
+  "passive_effects": [
+    {"kind": "REVIVE", "amount": 10, "trigger": "DEATH", "once_per_battle": true}
+  ],
+  "illustration": "res://assets/art/relic/relic_huxinyu.png"
+}

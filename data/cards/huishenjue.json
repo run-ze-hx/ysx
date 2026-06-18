@@ -1,0 +1,13 @@
+{
+  "id": "huishenjue",
+  "name": "回神诀",
+  "type": "SPELL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "恢复4点生命",
+  "effects": [
+    {"kind": "HEAL", "amount": 4, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/huishenjue.png"
+}

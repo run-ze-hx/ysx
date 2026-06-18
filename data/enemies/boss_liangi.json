@@ -1,0 +1,17 @@
+{
+  "id": "boss_liangi",
+  "name": "瓶颈·灵气风暴",
+  "tags": ["boss", "qi", "breakthrough"],
+  "max_hp": 80,
+  "ai": "pattern",
+  "sprite": "res://assets/art/enemy/boss_liangi.png",
+  "bg": "res://assets/art/bg/breakthrough_storm.png",
+  "intents": [
+    {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "灵气冲击 12"},
+    {"kind": "DEFEND", "amount": 8, "target": "SELF", "display": "灵压护壁 8"},
+    {"kind": "ATTACK", "amount": 18, "target": "PLAYER", "display": "瓶颈崩裂 18"},
+    {"kind": "CAST", "amount": 10, "target": "PLAYER", "display": "真元紊乱 10", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 2, "target": "ENEMY"}]},
+    {"kind": "ATTACK", "amount": 25, "target": "PLAYER", "display": "渡劫天雷 25"}
+  ],
+  "drops": {"lingqi": 30, "cards": ["wuxingpo"], "relics": ["relic_huxinyu"], "elixirs": ["elixir_pozhangdan"]}
+}

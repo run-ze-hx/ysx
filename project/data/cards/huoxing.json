@@ -1,16 +1,14 @@
 {
-	"id": "huoxing",
-	"name": "火星",
-	"description": "造成1点火伤+施加1层点燃（烈焰诀衍生）",
-	"flavor_text": "烈焰诀衍生的小火苗。",
-	"cost": 1,
-	"type": "DERIVED",
-	"tags": ["fire", "derived"],
-	"effects": [
-		{"kind": "DAMAGE", "amount": 1, "target": "ENEMY", "damage_type": "fire"},
-		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "burn"}
-	],
-	"rarity": "COMMON",
-	"exhaust": false,
-	"illustration": ""
+  "id": "huoxing",
+  "name": "火星",
+  "type": "DERIVED",
+  "rarity": "COMMON",
+  "element": "fire",
+  "cost": 0,
+  "description": "造成2点伤害（衍生卡，用后消耗）",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 2, "target": "ENEMY"}
+  ],
+  "exhaust": true,
+  "illustration": "res://assets/art/card/huoxing.png"
 }

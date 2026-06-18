@@ -1,0 +1,14 @@
+{
+  "id": "qi_3",
+  "name": "练气后期",
+  "stage": "qi",
+  "layer": 3,
+  "total_layers": 20,
+  "max_hp": 70,
+  "base_mana": 4,
+  "breakthrough_lingqi": 50,
+  "base_success_rate": 0.6,
+  "description": "灵气充沛，突破前夜",
+  "cards_per_turn": 5,
+  "boss": "xieuxiasanxiu"
+}

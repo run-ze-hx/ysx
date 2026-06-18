@@ -420,6 +420,109 @@ Load Checkpoint (Flux.1-dev.safetensors)
 - **微调**：如果效果不理想，尝试在提示词末尾加上 `painted in traditional Chinese ink wash style with gold accents` 或 `digital painting with ink wash texture`
 - **避免**：不要在提示词中写 `8k, masterpiece, best quality, highly detailed` — Flux 会对这些产生负面反应
 
+### 4.5 卡牌生图质量提升方案（从 schnell 到 dev）
+
+> 当前使用 `flux1-schnell-fp8`（4步蒸馏版），速度极快但质量有限。
+> 以下方案按效果从大到小排列，可叠加使用。
+
+#### 方案 A：换用 Flux.1-dev（效果最大，推荐）
+
+dev 版是完整模型，细节、构图一致性、质感远超 schnell。
+
+| 参数 | schnell（当前） | dev（推荐） |
+|------|----------------|-------------|
+| 模型文件 | `flux1-schnell-fp8.safetensors` | `flux1-dev-fp8.safetensors` |
+| Steps | 4 | **20-28** |
+| CFG | 1.0 | **3.5** |
+| 采样器 | euler | euler |
+| 调度器 | simple | simple 或 normal |
+| 负向提示词 | 不需要 | 不需要（Flux 系列均不需要） |
+
+**ComfyUI 节点改动**：
+```
+Load Checkpoint → 换为 flux1-dev-fp8.safetensors
+KSampler → steps: 20, cfg: 3.5, sampler: euler, scheduler: simple
+```
+
+时间：每张约 30-60 秒（schnell 约 5-10 秒），质量提升肉眼可见。
+
+#### 方案 B：两阶段法（schnell 出稿 → dev 精修）
+
+兼顾速度与质量。schnell 快速出图，再喂给 dev 做 img2img 精修。
+
+**ComfyUI 工作流**：
+```
+阶段1 (schnell)：
+  Empty Latent Image (832x1216)
+  → KSampler (schnell, 4 steps, cfg=1.0)
+  → VAE Decode → Save Image (作为 draft)
+  → 同时输出 latent 传给阶段2
+
+阶段2 (dev img2img)：
+  Load Image (阶段1的输出)
+  → VAE Encode
+  → KSampler (dev, 20 steps, cfg=3.5, denoise=0.35~0.5)
+  → VAE Decode → Save Image (最终结果)
+```
+
+**denoise 参数说明**：
+- `0.35`：轻微精修，保留 schnell 构图，仅补细节
+- `0.50`：中等精修，允许一定程度的重新生成
+- `0.65+`：大幅重绘，接近全新生成
+
+推荐 `0.40` 作为卡牌精修默认值。
+
+#### 方案 C：超分辨率放大（配合方案 A/B 效果最佳）
+
+```
+生成 832x1216
+  → Upscale Image (using 4x-UltraSharp model)
+  → 得到 3328x4864
+  → (可选) img2img dev, denoise=0.2~0.3, 补充细节
+  → Resize 到目标尺寸 (600x850)
+```
+
+**ComfyUI 节点**：
+- `Load Upscale Model` → 选 `4x-UltraSharp.pth`
+- `Upscale Image (using Model)` → 放大
+- 可选：接 `KSampler` (dev, denoise=0.25) 补细节
+
+#### 方案 D：风格 LoRA
+
+加载中国水墨/仙侠风格 LoRA，叠加在 Flux 基础模型上。
+
+**ComfyUI 节点**：
+```
+Load Checkpoint (flux1-dev-fp8)
+  → Load LoRA (xianxia_ink_wash.safetensors, strength=0.6~0.8)
+  → CLIP Text Encode
+  → KSampler
+```
+
+推荐 LoRA 类型：
+- 中国水墨画风格（ink wash painting）
+- 仙侠角色立绘（xianxia character art）
+- 游戏卡牌插画（card game illustration）
+
+LoRA strength 建议 0.6-0.8，过高会崩图。
+
+#### 方案 E：提示词优化技巧
+
+1. **更具体的光照描述**：用 `dramatic rim lighting from upper left, soft ambient glow` 代替 `dramatic lighting`
+2. **加入质感词**：`visible brushstrokes, layered ink texture, gold leaf applique`
+3. **指定视角**：`viewed from below, looking up at the subject` 增强气势
+4. **构图引导**：`the eye is drawn to the glowing center, rule of thirds composition`
+5. **添加风格参考**：`in the style of traditional Chinese gongbi painting blended with modern digital illustration`（注意：Flux 对 artist name 的响应不如 SDXL，但风格描述有效）
+
+#### 推荐组合
+
+| 需求 | 方案组合 | 预计每张耗时 |
+|------|---------|-------------|
+| 快速原型/测试 | schnell 原样 | ~8秒 |
+| 正式卡牌（平衡） | **方案 A（dev 直出）** | ~45秒 |
+| 最高质量卡牌 | **方案 A + C（dev + 放大精修）** | ~90秒 |
+| 快速+高质量 | **方案 B（schnell→dev img2img）** | ~50秒 |
+
 ---
 
 ## 五、快速参考卡片

@@ -17,20 +17,20 @@ func _ready() -> void:
 
 
 func _setup_ui() -> void:
-	# 设置字体大小
-	title_label.add_theme_font_size_override("font_size", 48)
-	subtitle_label.add_theme_font_size_override("font_size", 18)
+	# 设置字体大小（1920x1080适配）
+	title_label.add_theme_font_size_override("font_size", 72)
+	subtitle_label.add_theme_font_size_override("font_size", 26)
 	subtitle_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7, 1))
-	version_label.add_theme_font_size_override("font_size", 12)
+	version_label.add_theme_font_size_override("font_size", 16)
 	version_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5, 1))
 	
-	# 按钮样式
+	# 按钮样式（1920x1080适配）
 	UITheme.style_as_primary(new_game_btn)
-	new_game_btn.add_theme_font_size_override("font_size", 20)
+	new_game_btn.add_theme_font_size_override("font_size", 28)
 	UITheme.style_as_secondary(continue_btn)
-	continue_btn.add_theme_font_size_override("font_size", 20)
+	continue_btn.add_theme_font_size_override("font_size", 28)
 	UITheme.style_as_danger(quit_btn)
-	quit_btn.add_theme_font_size_override("font_size", 20)
+	quit_btn.add_theme_font_size_override("font_size", 28)
 	
 	# 继续按钮状态
 	continue_btn.disabled = not SaveService.has_save()
