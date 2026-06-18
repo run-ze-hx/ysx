@@ -138,7 +138,7 @@ func _setup_font_sizes() -> void:
 ## 加载主角立绘占位图
 func _load_player_sprite() -> void:
 	# 暂用封面角色图作为占位，后续需替换为真正的主角立绘
-	var placeholder_path: String = "res://assets/art/cover/cover_character.png"
+	var placeholder_path: String = "res://assets/art/cover/xiuxian_nvzi.png"
 	var tex: Texture2D = load(placeholder_path) as Texture2D
 	if tex:
 		player_sprite.texture = tex
@@ -547,10 +547,12 @@ func _add_card_to_ui(card_id: String) -> void:
 	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 12)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var has_illus: bool = false
 	if illus_path != "":
 		var tex: Texture2D = load(illus_path) as Texture2D
 		if tex:
 			illus_rect.texture = tex
+			has_illus = true
 		else:
 			push_warning("[BattleScene] 卡牌插画加载失败: %s" % illus_path)
 
@@ -574,10 +576,15 @@ func _add_card_to_ui(card_id: String) -> void:
 	type_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	type_tag.add_theme_constant_override("outline_size", 2)
 
-	# 信息叠加层（半透明底，定位在卡牌底部）
+	# 信息叠加层（有插画→底部，无插画→居中）
 	var info_panel = PanelContainer.new()
-	info_panel.position = Vector2(5, CARD_H - 50)
-	info_panel.size = Vector2(CARD_W - 10, 45)
+	if has_illus:
+		info_panel.position = Vector2(5, CARD_H - 50)
+		info_panel.size = Vector2(CARD_W - 10, 45)
+	else:
+		# 无插画卡牌：信息面板居中显示，更大尺寸
+		info_panel.position = Vector2(5, (CARD_H - 70) * 0.5)
+		info_panel.size = Vector2(CARD_W - 10, 70)
 	var info_style = StyleBoxFlat.new()
 	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.85)
 	info_style.set_content_margin_all(5)
