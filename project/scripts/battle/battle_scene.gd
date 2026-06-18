@@ -178,12 +178,18 @@ func _setup_fx_layer() -> void:
 		"normal": "res://assets/art/effect/hit_normal.png",
 		"shield": "res://assets/art/effect/shield_gain.png",
 		"flash": "res://assets/art/effect/damage_flash.png",
+		"sprite_fire": "res://assets/art/effect/sprite_fire.png",
+		"sprite_ice": "res://assets/art/effect/sprite_ice.png",
+		"sprite_lightning": "res://assets/art/effect/sprite_lightning.png",
 	}
 	_hit_frames_config = {
 		"fire":      {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"ice":       {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"lightning": {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"normal":    {"hframes": 4, "vframes": 2, "total": 8,  "frame_w": 256, "frame_h": 256},
+		"sprite_fire":      {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
+		"sprite_ice":       {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
+		"sprite_lightning": {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 	}
 	for key: String in textures:
 		var tex: Texture2D = load(textures[key])
@@ -728,12 +734,20 @@ func _execute_card_effects(card_data: Dictionary) -> void:
 	var effects = card_data.get("effects", [])
 	for eff in effects:
 		_execute_effect(eff, card_data)
+	# 根据卡牌元素自动触发状态效果
+	_apply_element_status(card_data)
 
 
 func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 	var kind = eff.get("kind", "")
 	var amount = eff.get("amount", 0)
 	var target = eff.get("target", "ENEMY")
+	# 从卡牌element推断damage_type（用于命中特效颜色）
+	var damage_type: String = eff.get("damage_type", "normal")
+	if damage_type == "normal" and source.has("element"):
+		var el: String = source.get("element", "none")
+		if el in ["fire", "ice", "lightning"]:
+			damage_type = el
 
 	match kind:
 		"DAMAGE":
@@ -746,10 +760,10 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_log("  造成 [color=red]%d 伤害[/color]" % actual)
 				if enemy_block > 0:
 					_log("  [color=blue]破盾 %d[/color]" % (total_amount - actual))
-				EventBus.damage_dealt.emit("enemy", actual, eff.get("damage_type", "normal"))
+				EventBus.damage_dealt.emit("enemy", actual, damage_type)
 				AudioManager.play_sfx("attack_hit")
-				_show_hit_effect(eff.get("damage_type", "normal"))
-				_show_damage_number(actual, "enemy", eff.get("damage_type", "normal"))
+				_show_hit_effect(damage_type)
+				_show_damage_number(actual, "enemy", damage_type)
 		"BLOCK":
 			if target == "SELF":
 				player_block += amount
@@ -804,6 +818,51 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			enemy_block = max(0, enemy_block - total_all)
 			enemy_hp -= actual
 			_log("  造成 [color=red]%d 范围伤害[/color]" % actual)
+		"CONDITIONAL_DAMAGE_BOOST":
+			var condition_debuff: String = eff.get("condition_debuff", "")
+			var condition: String = eff.get("condition", "")
+			var extra_dmg: int = 0
+			if condition == "ENEMY_HAS_DEBUFF" and enemy_statuses.has(condition_debuff):
+				extra_dmg = amount
+				_log("  [color=orange]条件满足！额外+%d伤害[/color]" % extra_dmg)
+			if target == "ENEMY" and extra_dmg > 0:
+				var bonus_cond: int = _get_attack_bonus()
+				var total_cond: int = extra_dmg + bonus_cond
+				var actual_cond: int = max(0, total_cond - enemy_block)
+				enemy_block = max(0, enemy_block - total_cond)
+				enemy_hp -= actual_cond
+				_show_damage_number(actual_cond, "enemy", "fire")
+		"REMOVE_BLOCK":
+			if target == "ENEMY":
+				enemy_block = 0
+				_log("  [color=blue]移除敌人护盾[/color]")
+
+
+## -- 元素触发状态效果（卡牌打出后自动根据element附加） --
+
+
+func _apply_element_status(card_data: Dictionary) -> void:
+	var element: String = card_data.get("element", "none")
+	var card_type: String = card_data.get("type", "")
+	# 只有攻击/突击类卡牌才触发元素状态效果
+	if card_type != "ATTACK" and card_type != "ASSAULT":
+		return
+	match element:
+		"fire":
+			# 灼烧：2回合，每回合扣3点血
+			_apply_status("ENEMY", "zhuoshao", 2)
+			_log("  [color=orange]灼烧！敌人持续燃烧2回合[/color]")
+			_show_hit_effect("sprite_fire")
+		"ice":
+			# 冰冻：冻结1回合不能行动
+			_apply_status("ENEMY", "bingdong", 1)
+			_log("  [color=cyan]冰冻！敌人冻结1回合[/color]")
+			_show_hit_effect("sprite_ice")
+		"lightning":
+			# 触电：2回合，每回合扣2点血
+			_apply_status("ENEMY", "chudian", 2)
+			_log("  [color=yellow]触电！敌人持续触电2回合[/color]")
+			_show_hit_effect("sprite_lightning")
 
 
 ## -- 状态效果系统 --
@@ -820,8 +879,21 @@ func _apply_status(target: String, status_id: String, stacks: int) -> void:
 
 	if status_dict.has(status_id):
 		status_dict[status_id]["stacks"] += stacks
+		# 灼烧/触电叠加时延长回合数
+		if status_id in ["zhuoshao", "chudian"]:
+			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 2), stacks)
+		# 冰冻叠加时延长冻结回合
+		if status_id == "bingdong":
+			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 1), stacks)
 	else:
-		status_dict[status_id] = {"stacks": stacks, "turns_left": -1}
+		var turns_left: int = -1
+		if status_id == "zhuoshao":
+			turns_left = 2
+		elif status_id == "chudian":
+			turns_left = 2
+		elif status_id == "bingdong":
+			turns_left = 1
+		status_dict[status_id] = {"stacks": stacks, "turns_left": turns_left}
 
 	EventBus.status_applied.emit(target, status_id, stacks)
 
@@ -855,6 +927,22 @@ func _process_enemy_statuses_start() -> void:
 		match status_id:
 			"burn":
 				dmg = 2
+			"zhuoshao":
+				# 灼烧：每回合扣3点血，持续2回合
+				dmg = 3
+				data["turns_left"] = data.get("turns_left", 2) - 1
+				if data["turns_left"] <= 0:
+					to_remove.append(status_id)
+				_log("  [color=orange]灼烧发作[/color]")
+				_show_hit_effect("sprite_fire")
+			"chudian":
+				# 触电：每回合扣2点血，持续2回合
+				dmg = 2
+				data["turns_left"] = data.get("turns_left", 2) - 1
+				if data["turns_left"] <= 0:
+					to_remove.append(status_id)
+				_log("  [color=yellow]触电发作[/color]")
+				_show_hit_effect("sprite_lightning")
 			"poison":
 				dmg = data["stacks"]
 				data["stacks"] -= 1
@@ -867,6 +955,7 @@ func _process_enemy_statuses_start() -> void:
 			_log("  [color=orange]%s 造成 %d 伤害[/color]" % [status_id, actual])
 	for s in to_remove:
 		enemy_statuses.erase(s)
+		EventBus.status_removed.emit("ENEMY", s)
 
 
 ## -- 灵宠效果 --
@@ -944,6 +1033,20 @@ func _start_enemy_turn() -> void:
 
 	if enemy_hp <= 0:
 		_on_battle_victory()
+		return
+
+	# 冰冻检查：冻结时敌人无法行动
+	if enemy_statuses.has("bingdong"):
+		var bd_data = enemy_statuses["bingdong"]
+		bd_data["turns_left"] = bd_data.get("turns_left", 1) - 1
+		_log("  [color=cyan]敌人冰冻，无法行动！[/color]")
+		_show_hit_effect("sprite_ice")
+		if bd_data.get("turns_left", 0) <= 0:
+			enemy_statuses.erase("bingdong")
+			EventBus.status_removed.emit("ENEMY", "bingdong")
+			_log("  [color=cyan]冰冻解除[/color]")
+		# 冰冻回合跳过，直接进入下一回合
+		_start_player_turn()
 		return
 
 	# 如果突击已打断，执行弱攻击代替效果意图
@@ -1082,8 +1185,14 @@ func _on_battle_victory() -> void:
 		details += "无额外掉落"
 	else:
 		for card_drop in dropped_cards:
-			details += "获得卡牌: %s\n" % ContentRegistry.get_card(card_drop.get("id", "")).get("name", card_drop.get("id", ""))
-			GameState.add_card_to_deck(card_drop.get("id", ""))
+			var card_id_str: String = ""
+			if card_drop is String:
+				card_id_str = card_drop
+			elif card_drop is Dictionary:
+				card_id_str = card_drop.get("id", "")
+			var card_info: Dictionary = ContentRegistry.get_card(card_id_str)
+			details += "获得卡牌: %s\n" % card_info.get("name", card_id_str)
+			GameState.add_card_to_deck(card_id_str)
 		for relic_drop in dropped_relics:
 			if relic_drop is String:
 				if GameState.relics_equipped.size() < 3:
@@ -1260,6 +1369,8 @@ func _get_status_name(sid: String) -> String:
 		"poison": return "毒"
 		"neishang": return "伤"
 		"bingdong": return "冰"
+		"zhuoshao": return "灼"
+		"chudian": return "电"
 		_: return sid.substr(0, 2)
 
 

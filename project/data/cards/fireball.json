@@ -5,7 +5,7 @@
   "rarity": "COMMON",
   "element": "fire",
   "cost": 1,
-  "description": "造成6点伤害",
+  "description": "造成6点伤害，施加灼烧2回合",
   "effects": [
     {"kind": "DAMAGE", "amount": 6, "target": "ENEMY"}
   ],

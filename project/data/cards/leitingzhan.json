@@ -5,7 +5,7 @@
   "rarity": "UNCOMMON",
   "element": "lightning",
   "cost": 2,
-  "description": "造成10点伤害",
+  "description": "造成10点伤害，施加触电2回合",
   "effects": [
     {"kind": "DAMAGE", "amount": 10, "target": "ENEMY"}
   ],
