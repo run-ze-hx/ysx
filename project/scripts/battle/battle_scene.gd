@@ -1,23 +1,16 @@
 extends Control
 ## 战斗场景核心控制器 - 横向对决风格
-## 主角左+敌人右同一水平线，HP条在头上右侧显示数值，横向卡牌排列
+## 主角左+敌人右同一水平线，HP条动态定位在角色中心正上方，状态图标栏
 
-# -- UI引用 --
+# -- UI引用（场景中静态节点） --
 @onready var turn_label: Label = $TurnLabel
-@onready var player_hp_bar: ProgressBar = $BattleArea/PlayerSection/PlayerHPBar
-@onready var player_hp_text: Label = $BattleArea/PlayerSection/PlayerHPText
 @onready var player_sprite: TextureRect = $BattleArea/PlayerSection/PlayerSprite
-@onready var player_status_label: Label = $BattleArea/PlayerSection/PlayerStatusLabel
 @onready var player_mana_label: Label = $CardArea/PlayerInfoPanel/PlayerManaLabel
 @onready var player_block_label: Label = $CardArea/PlayerInfoPanel/PlayerBlockLabel
 @onready var draw_pile_label: Label = $CardArea/DrawPileLabel
 @onready var discard_pile_label: Label = $CardArea/DiscardPileLabel
 @onready var background_rect: TextureRect = $Background
-@onready var enemy_name_label: Label = $BattleArea/EnemySection/EnemyNameLabel
-@onready var enemy_hp_bar: ProgressBar = $BattleArea/EnemySection/EnemyHPBar
-@onready var enemy_hp_text: Label = $BattleArea/EnemySection/EnemyHPText
 @onready var enemy_sprite: TextureRect = $BattleArea/EnemySection/EnemySprite
-@onready var enemy_status_label: Label = $BattleArea/EnemySection/EnemyStatusLabel
 @onready var hand_container: HBoxContainer = $CardArea/HandContainer
 @onready var end_turn_btn: Button = $CardArea/EndTurnButton
 @onready var battle_log: RichTextLabel = $CardArea/BattleLog
@@ -26,6 +19,18 @@ extends Control
 @onready var result_details: Label = $ResultPanel/ResultDetails
 @onready var continue_btn: Button = $ResultPanel/ContinueBtn
 @onready var elixir_btn: Button = $CardArea/ElixirButton
+@onready var battle_area: Control = $BattleArea
+@onready var player_section: Control = $BattleArea/PlayerSection
+@onready var enemy_section: Control = $BattleArea/EnemySection
+
+# -- 动态创建的UI节点 --
+var player_hp_bar: ProgressBar
+var player_hp_text: Label
+var player_status_icons: HBoxContainer
+var enemy_hp_bar: ProgressBar
+var enemy_hp_text: Label
+var enemy_name_label: Label
+var enemy_status_icons: HBoxContainer
 
 # -- 特效层 --
 var fx_layer: Control = null
@@ -97,6 +102,162 @@ const TYPE_COLORS: Dictionary = {
 	"DERIVED": Color(1.0, 0.8, 0.4),
 }
 
+# -- 状态图标配置 --
+const STATUS_ICON_SIZE: float = 22.0
+const STATUS_ICON_CONFIG: Dictionary = {
+	"strength":      {"color": Color(1.0, 0.85, 0.3),  "text": "力", "path": ""},
+	"burn":          {"color": Color(1.0, 0.5, 0.1),   "text": "燃", "path": ""},
+	"zhuoshao":      {"color": Color(1.0, 0.4, 0.05),  "text": "灼", "path": "res://assets/art/effect/sprite_fire.png"},
+	"poison":        {"color": Color(0.6, 0.2, 0.8),   "text": "毒", "path": ""},
+	"neishang":      {"color": Color(0.7, 0.3, 0.5),   "text": "伤", "path": ""},
+	"bingdong":      {"color": Color(0.3, 0.7, 1.0),   "text": "冰", "path": "res://assets/art/effect/sprite_ice.png"},
+	"chudian":       {"color": Color(0.9, 0.9, 0.3),   "text": "电", "path": "res://assets/art/effect/sprite_lightning.png"},
+}
+
+
+## 动态创建HP条+状态图标栏（挂到BattleArea下，不依赖锚点）
+func _create_dynamic_ui() -> void:
+	# === 主角 HP条 ===
+	player_hp_bar = ProgressBar.new()
+	player_hp_bar.name = "PlayerHPBar"
+	player_hp_bar.max_value = 30
+	player_hp_bar.value = 30
+	player_hp_bar.custom_minimum_size = Vector2(140, 16)
+	var pb_style = StyleBoxFlat.new()
+	pb_style.bg_color = Color(0.15, 0.15, 0.15, 0.8)
+	pb_style.set_corner_radius_all(4)
+	pb_style.set_border_width_all(1)
+	pb_style.border_color = Color(0.5, 0.5, 0.5, 0.5)
+	player_hp_bar.add_theme_stylebox_override("background", pb_style)
+	var pb_fill = StyleBoxFlat.new()
+	pb_fill.bg_color = Color(0.2, 0.7, 0.3)
+	pb_fill.set_corner_radius_all(4)
+	player_hp_bar.add_theme_stylebox_override("fill", pb_fill)
+	battle_area.add_child(player_hp_bar)
+
+	# 主角 HP文字
+	player_hp_text = Label.new()
+	player_hp_text.name = "PlayerHPText"
+	player_hp_text.add_theme_font_size_override("font_size", 14)
+	player_hp_text.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	player_hp_text.add_theme_color_override("font_outline_color", Color.BLACK)
+	player_hp_text.add_theme_constant_override("outline_size", 2)
+	battle_area.add_child(player_hp_text)
+
+	# 主角 状态图标栏
+	player_status_icons = HBoxContainer.new()
+	player_status_icons.name = "PlayerStatusIcons"
+	player_status_icons.add_theme_constant_override("separation", 3)
+	battle_area.add_child(player_status_icons)
+
+	# === 敌人 HP条 ===
+	enemy_hp_bar = ProgressBar.new()
+	enemy_hp_bar.name = "EnemyHPBar"
+	enemy_hp_bar.max_value = 100
+	enemy_hp_bar.value = 100
+	enemy_hp_bar.custom_minimum_size = Vector2(140, 16)
+	var eb_style = StyleBoxFlat.new()
+	eb_style.bg_color = Color(0.15, 0.15, 0.15, 0.8)
+	eb_style.set_corner_radius_all(4)
+	eb_style.set_border_width_all(1)
+	eb_style.border_color = Color(0.5, 0.5, 0.5, 0.5)
+	enemy_hp_bar.add_theme_stylebox_override("background", eb_style)
+	var eb_fill = StyleBoxFlat.new()
+	eb_fill.bg_color = Color(0.8, 0.2, 0.2)
+	eb_fill.set_corner_radius_all(4)
+	enemy_hp_bar.add_theme_stylebox_override("fill", eb_fill)
+	battle_area.add_child(enemy_hp_bar)
+
+	# 敌人 HP文字
+	enemy_hp_text = Label.new()
+	enemy_hp_text.name = "EnemyHPText"
+	enemy_hp_text.add_theme_font_size_override("font_size", 14)
+	enemy_hp_text.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	enemy_hp_text.add_theme_color_override("font_outline_color", Color.BLACK)
+	enemy_hp_text.add_theme_constant_override("outline_size", 2)
+	battle_area.add_child(enemy_hp_text)
+
+	# 敌人 名称
+	enemy_name_label = Label.new()
+	enemy_name_label.name = "EnemyNameLabel"
+	enemy_name_label.add_theme_font_size_override("font_size", 16)
+	enemy_name_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	enemy_name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	enemy_name_label.add_theme_constant_override("outline_size", 2)
+	battle_area.add_child(enemy_name_label)
+
+	# 敌人 状态图标栏
+	enemy_status_icons = HBoxContainer.new()
+	enemy_status_icons.name = "EnemyStatusIcons"
+	enemy_status_icons.add_theme_constant_override("separation", 3)
+	battle_area.add_child(enemy_status_icons)
+
+	# 初始定位（延迟一帧等布局稳定）
+	call_deferred("_position_dynamic_ui")
+
+
+## 根据角色位置动态定位HP条+状态栏（角色中心正上方，同一水平线）
+func _position_dynamic_ui() -> void:
+	if not player_hp_bar or not enemy_hp_bar:
+		return
+
+	# 主角中心点（global坐标）
+	var p_center = player_sprite.global_position + player_sprite.size * 0.5
+	# 敌人中心点
+	var e_center = enemy_sprite.global_position + enemy_sprite.size * 0.5
+
+	# HP条统一Y：取两个角色中心点上方统一位置（距中心点顶部偏移10px）
+	var hp_bar_h: float = 16.0
+	var hp_offset_y: float = 10.0  # HP条在角色顶部上方偏移
+
+	# 主角HP条（中心对齐到主角中心X）
+	var p_bar_w: float = 140.0
+	player_hp_bar.global_position = Vector2(
+		p_center.x - p_bar_w * 0.5,
+		p_center.y - player_sprite.size.y * 0.5 - hp_bar_h - hp_offset_y
+	)
+	player_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
+
+	# 主角HP文字（紧挨HP条右侧）
+	player_hp_text.global_position = Vector2(
+		player_hp_bar.global_position.x + p_bar_w + 4,
+		player_hp_bar.global_position.y - 1
+	)
+	player_hp_text.size = Vector2(60, hp_bar_h + 4)
+
+	# 主角状态图标栏（HP条上方再偏移5px）
+	player_status_icons.global_position = Vector2(
+		p_center.x - 50,
+		player_hp_bar.global_position.y - STATUS_ICON_SIZE - 5
+	)
+
+	# 敌人HP条（中心对齐到敌人中心X）
+	enemy_hp_bar.global_position = Vector2(
+		e_center.x - p_bar_w * 0.5,
+		e_center.y - enemy_sprite.size.y * 0.5 - hp_bar_h - hp_offset_y
+	)
+	enemy_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
+
+	# 敌人HP文字（紧挨HP条右侧）
+	enemy_hp_text.global_position = Vector2(
+		enemy_hp_bar.global_position.x + p_bar_w + 4,
+		enemy_hp_bar.global_position.y - 1
+	)
+	enemy_hp_text.size = Vector2(60, hp_bar_h + 4)
+
+	# 敌人名称（HP条左侧上方）
+	enemy_name_label.global_position = Vector2(
+		enemy_hp_bar.global_position.x,
+		enemy_hp_bar.global_position.y - 20
+	)
+	enemy_name_label.size = Vector2(120, 18)
+
+	# 敌人状态图标栏（HP条上方再偏移5px）
+	enemy_status_icons.global_position = Vector2(
+		e_center.x - 50,
+		enemy_hp_bar.global_position.y - STATUS_ICON_SIZE - 5
+	)
+
 
 func _ready() -> void:
 	_connect_signals()
@@ -105,6 +266,9 @@ func _ready() -> void:
 
 	# 卡牌叠放效果：负间距让卡牌重叠，底端对齐
 	hand_container.add_theme_constant_override("separation", -144)
+
+	# 动态创建HP条+状态图标栏（在BattleArea层，不跟随角色锚点）
+	_create_dynamic_ui()
 
 	# 停止封面BGM
 	AudioManager.stop_bgm()
@@ -160,6 +324,8 @@ func _load_player_sprite() -> void:
 		placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 		placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		player_sprite.add_child(placeholder_label)
+	# 立绘加载后重新定位HP条和状态栏
+	_position_dynamic_ui()
 
 
 ## 初始化特效层
@@ -408,6 +574,9 @@ func start_battle(enemy: String) -> void:
 			placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 			placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			enemy_sprite.add_child(placeholder_label)
+
+	# 敌人立绘加载后重新定位HP条和状态栏
+	_position_dynamic_ui()
 
 	# 加载战斗背景图
 	var bg_path: String = enemy_data.get("bg", "")
@@ -1320,14 +1489,21 @@ func _update_ui() -> void:
 	player_hp_bar.max_value = player_max_hp_battle
 	player_hp_bar.value = player_hp_battle
 	player_hp_text.text = "%d/%d" % [player_hp_battle, player_max_hp_battle]
+	# 低血量变红
 	if player_hp_battle < player_max_hp_battle * 0.3:
-		player_hp_bar.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
+		var fill_style = StyleBoxFlat.new()
+		fill_style.bg_color = Color(0.9, 0.2, 0.2)
+		fill_style.set_corner_radius_all(4)
+		player_hp_bar.add_theme_stylebox_override("fill", fill_style)
 	else:
-		player_hp_bar.remove_theme_color_override("font_color")
+		var fill_style = StyleBoxFlat.new()
+		fill_style.bg_color = Color(0.2, 0.7, 0.3)
+		fill_style.set_corner_radius_all(4)
+		player_hp_bar.add_theme_stylebox_override("fill", fill_style)
 
 	player_mana_label.text = "真元: %d/%d" % [current_mana, max_mana]
 	player_block_label.text = "护盾: %d" % player_block
-	player_status_label.text = _format_statuses(player_statuses)
+	_update_status_icons(player_status_icons, player_statuses)
 
 	draw_pile_label.text = "抽牌堆: %d" % draw_pile.size()
 	discard_pile_label.text = "弃牌堆: %d" % discard_pile.size()
@@ -1337,13 +1513,19 @@ func _update_ui() -> void:
 	enemy_hp_bar.max_value = enemy_max_hp
 	enemy_hp_bar.value = enemy_hp
 	enemy_hp_text.text = "%d/%d" % [enemy_hp, enemy_max_hp]
-
+	# 低血量变红
 	if enemy_hp < enemy_max_hp * 0.3:
-		enemy_hp_bar.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
+		var efill_style = StyleBoxFlat.new()
+		efill_style.bg_color = Color(0.9, 0.15, 0.15)
+		efill_style.set_corner_radius_all(4)
+		enemy_hp_bar.add_theme_stylebox_override("fill", efill_style)
 	else:
-		enemy_hp_bar.remove_theme_color_override("font_color")
+		var efill_style = StyleBoxFlat.new()
+		efill_style.bg_color = Color(0.8, 0.2, 0.2)
+		efill_style.set_corner_radius_all(4)
+		enemy_hp_bar.add_theme_stylebox_override("fill", efill_style)
 
-	enemy_status_label.text = _format_statuses(enemy_statuses)
+	_update_status_icons(enemy_status_icons, enemy_statuses)
 
 	if is_player_turn and current_mana == 0 and hand.is_empty():
 		end_turn_btn.text = "结束回合 (无牌可出)"
@@ -1351,27 +1533,81 @@ func _update_ui() -> void:
 		end_turn_btn.text = "结束回合"
 
 
-func _format_statuses(statuses: Dictionary) -> String:
-	if statuses.is_empty():
-		return ""
-	var parts: Array[String] = []
+## 更新状态图标栏：每个状态一个带色底的小图标+层数文字
+func _update_status_icons(container: HBoxContainer, statuses: Dictionary) -> void:
+	# 清除旧图标
+	for child in container.get_children():
+		child.queue_free()
+	# 添加新图标
 	for sid in statuses:
-		var stacks = statuses[sid].get("stacks", 0)
-		var name = _get_status_name(sid)
-		parts.append("%s%d" % [name, stacks])
-	return " ".join(parts)
+		var stacks: int = statuses[sid].get("stacks", 0)
+		var turns_left: int = statuses[sid].get("turns_left", -1)
+		var cfg: Dictionary = STATUS_ICON_CONFIG.get(sid, {"color": Color(0.8, 0.8, 0.8), "text": sid.substr(0, 2), "path": ""})
+		var icon_color: Color = cfg.get("color", Color(0.8, 0.8, 0.8))
+		var icon_text: String = cfg.get("text", sid.substr(0, 2))
+		var icon_path: String = cfg.get("path", "")
 
+		# 图标容器
+		var icon_panel = PanelContainer.new()
+		var panel_style = StyleBoxFlat.new()
+		panel_style.bg_color = Color(icon_color.r * 0.3, icon_color.g * 0.3, icon_color.b * 0.3, 0.85)
+		panel_style.set_corner_radius_all(5)
+		panel_style.set_border_width_all(1)
+		panel_style.border_color = icon_color
+		panel_style.set_content_margin_all(2)
+		icon_panel.add_theme_stylebox_override("panel", panel_style)
+		icon_panel.custom_minimum_size = Vector2(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+		icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func _get_status_name(sid: String) -> String:
-	match sid:
-		"strength": return "力"
-		"burn": return "燃"
-		"poison": return "毒"
-		"neishang": return "伤"
-		"bingdong": return "冰"
-		"zhuoshao": return "灼"
-		"chudian": return "电"
-		_: return sid.substr(0, 2)
+		# 图标内容：有精灵图用TextureRect，否则用Label
+		if icon_path != "":
+			var tex: Texture2D = load(icon_path) as Texture2D
+			if tex:
+				var tex_rect = TextureRect.new()
+				tex_rect.texture = tex
+				tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				tex_rect.custom_minimum_size = Vector2(STATUS_ICON_SIZE - 6, STATUS_ICON_SIZE - 6)
+				tex_rect.modulate = icon_color
+				tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				icon_panel.add_child(tex_rect)
+			else:
+				# 加载失败回退到文字
+				var fallback = Label.new()
+				fallback.text = icon_text
+				fallback.add_theme_font_size_override("font_size", 11)
+				fallback.add_theme_color_override("font_color", icon_color)
+				fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				icon_panel.add_child(fallback)
+		else:
+			var label = Label.new()
+			label.text = icon_text
+			label.add_theme_font_size_override("font_size", 11)
+			label.add_theme_color_override("font_color", icon_color)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			icon_panel.add_child(label)
+
+		# 层数标签
+		var stack_label = Label.new()
+		if turns_left > 0:
+			stack_label.text = str(turns_left)
+		else:
+			stack_label.text = str(stacks)
+		stack_label.add_theme_font_size_override("font_size", 10)
+		stack_label.add_theme_color_override("font_color", icon_color)
+		stack_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		stack_label.add_theme_constant_override("outline_size", 1)
+		stack_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		# 整体包装：图标+层数 水平排列
+		var wrapper = HBoxContainer.new()
+		wrapper.add_theme_constant_override("separation", 1)
+		wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrapper.add_child(icon_panel)
+		wrapper.add_child(stack_label)
+		container.add_child(wrapper)
 
 
 func _log(text: String) -> void:
