@@ -1,0 +1,14 @@
+{
+  "id": "lieyanshan",
+  "name": "烈焰闪",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "fire",
+  "cost": 1,
+  "description": "造成4点伤害，若敌人有点燃则伤害翻倍",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 4, "target": "ENEMY"},
+    {"kind": "CONDITIONAL_DAMAGE_BOOST", "amount": 4, "target": "ENEMY", "condition": "ENEMY_HAS_DEBUFF", "condition_debuff": "dianran"}
+  ],
+  "illustration": "res://assets/art/card/lieyanshan.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ningshen",
+  "name": "凝神",
+  "type": "SPELL",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "下回合获得1点额外真元",
+  "effects": [
+    {"kind": "ADD_MANA_NEXT_TURN", "amount": 1, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/ningshen.png"
+}

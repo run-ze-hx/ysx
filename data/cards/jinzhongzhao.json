@@ -1,0 +1,13 @@
+{
+  "id": "jinzhongzhao",
+  "name": "金钟罩",
+  "type": "DEFEND",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "获得5点护盾",
+  "effects": [
+    {"kind": "BLOCK", "amount": 5, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/jinzhongzhao.png"
+}

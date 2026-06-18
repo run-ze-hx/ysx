@@ -1,0 +1,14 @@
+{
+  "id": "hanbingci",
+  "name": "寒冰刺",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "ice",
+  "cost": 2,
+  "description": "造成8点伤害，施加冰冻1层",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 8, "target": "ENEMY"},
+    {"kind": "APPLY_DEBUFF", "amount": 1, "target": "ENEMY", "debuff_id": "bingdong"}
+  ],
+  "illustration": "res://assets/art/card/hanbingci.png"
+}

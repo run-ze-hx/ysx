@@ -1,0 +1,13 @@
+{
+  "id": "leitingzhan",
+  "name": "雷霆斩",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "lightning",
+  "cost": 2,
+  "description": "造成10点伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 10, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/leitingzhan.png"
+}

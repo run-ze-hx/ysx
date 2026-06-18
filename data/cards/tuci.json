@@ -1,0 +1,13 @@
+{
+  "id": "tuci",
+  "name": "突刺",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 0,
+  "description": "造成3点伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/tuci.png"
+}

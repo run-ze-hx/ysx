@@ -1,0 +1,13 @@
+{
+  "id": "fireball",
+  "name": "火球术",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "fire",
+  "cost": 1,
+  "description": "造成6点伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 6, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/fireball.png"
+}

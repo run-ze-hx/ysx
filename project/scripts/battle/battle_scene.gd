@@ -401,36 +401,82 @@ func _add_card_to_ui(card_id: String) -> void:
 	if card_data.is_empty():
 		return
 	
-	var card_btn = Button.new()
-	card_btn.custom_minimum_size = Vector2(120, 170)
-	card_btn.text = "%s\n%d真元\n%s" % [
+	# -- 卡牌类型颜色 --
+	var type_color: Color
+	match card_data.get("type", ""):
+		"ATTACK": type_color = Color(1, 0.6, 0.6)
+		"DEFEND": type_color = Color(0.6, 0.8, 1.0)
+		"SPELL": type_color = Color(0.7, 0.6, 1.0)
+		"DERIVED": type_color = Color(1.0, 0.8, 0.4)
+		_: type_color = Color(0.8, 0.8, 0.8)
+	
+	# -- 卡牌容器（VBox：插画 + 信息区） --
+	var card_panel = Panel.new()
+	card_panel.custom_minimum_size = Vector2(120, 170)
+	
+	# 插画纹理
+	var illus_path: String = card_data.get("illustration", "")
+	var illus_tex: Texture2D = null
+	if illus_path != "":
+		illus_tex = load(illus_path) as Texture2D
+	
+	# 用 StyleBoxTexture 绘制卡面背景（有插画用插画，无插画用类型色底）
+	var card_style = StyleBoxTexture.new()
+	if illus_tex:
+		card_style.texture = illus_tex
+	else:
+		# 无插画时用类型色纯色底
+		var fallback = StyleBoxFlat.new()
+		fallback.bg_color = Color(type_color.r * 0.3, type_color.g * 0.3, type_color.b * 0.3, 0.9)
+		fallback.border_color = type_color
+		fallback.set_border_width_all(2)
+		fallback.set_content_margin_all(6)
+		card_panel.add_theme_stylebox_override("panel", fallback)
+	
+	if illus_tex:
+		card_style.texture_margin_left = 4
+		card_style.texture_margin_right = 4
+		card_style.texture_margin_top = 4
+		card_style.texture_margin_bottom = 40  # 底部留空给文字区
+		card_panel.add_theme_stylebox_override("panel", card_style)
+	
+	# -- 信息标签叠加在卡面底部 --
+	var info_label = Label.new()
+	info_label.text = "%s\n%d真元 | %s" % [
 		card_data.get("name", "?"),
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-	card_btn.add_theme_font_size_override("font_size", 12)
-	card_btn.tooltip_text = "%s (费%d): %s" % [
+	info_label.add_theme_font_size_override("font_size", 11)
+	info_label.add_theme_color_override("font_color", type_color)
+	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 贴在卡面底部
+	info_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	info_label.position.y = -36
+	info_label.offset_top = -36
+	
+	card_panel.tooltip_text = "%s (费%d): %s" % [
 		card_data.get("name", ""),
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
 	
-	# 卡牌颜色
-	match card_data.get("type", ""):
-		"ATTACK":
-			card_btn.add_theme_color_override("font_color", Color(1, 0.6, 0.6))
-		"DEFEND":
-			card_btn.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
-		"SPELL":
-			card_btn.add_theme_color_override("font_color", Color(0.7, 0.6, 1.0))
-		"DERIVED":
-			card_btn.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
-		_:
-			card_btn.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+	# 点击用透明Button覆盖整个卡面
+	var click_btn = Button.new()
+	click_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var click_style = StyleBoxFlat.new()
+	click_style.bg_color = Color.TRANSPARENT
+	click_btn.add_theme_stylebox_override("normal", click_style)
+	click_btn.add_theme_stylebox_override("hover", click_style)
+	click_btn.add_theme_stylebox_override("pressed", click_style)
+	click_btn.focus_mode = Control.FOCUS_NONE
 	
-	card_btn.pressed.connect(_on_card_played.bind(card_id, card_btn))
-	hand_container.add_child(card_btn)
-	card_ui_nodes.append(card_btn)
+	click_btn.pressed.connect(_on_card_played.bind(card_id, card_panel))
+	card_panel.add_child(info_label)
+	card_panel.add_child(click_btn)
+	
+	hand_container.add_child(card_panel)
+	card_ui_nodes.append(card_panel)
 
 
 func _on_card_played(card_id: String, card_btn: Control) -> void:
