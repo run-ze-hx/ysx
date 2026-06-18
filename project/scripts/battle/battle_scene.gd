@@ -410,37 +410,51 @@ func _add_card_to_ui(card_id: String) -> void:
 		"DERIVED": type_color = Color(1.0, 0.8, 0.4)
 		_: type_color = Color(0.8, 0.8, 0.8)
 	
-	# -- 卡牌容器（VBox：插画 + 信息区） --
-	var card_panel = Panel.new()
-	card_panel.custom_minimum_size = Vector2(120, 170)
+	# -- 卡牌根容器 --
+	var card_root = MarginContainer.new()
+	card_root.custom_minimum_size = Vector2(130, 180)
+	card_root.add_theme_constant_override("margin_left", 3)
+	card_root.add_theme_constant_override("margin_right", 3)
+	card_root.add_theme_constant_override("margin_top", 3)
+	card_root.add_theme_constant_override("margin_bottom", 3)
 	
-	# 插画纹理
+	# 卡面背景（类型色边框 + 暗底）
+	var card_bg = Panel.new()
+	var bg_style = StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.12, 0.08, 0.18, 0.95)
+	bg_style.border_color = type_color
+	bg_style.set_border_width_all(2)
+	bg_style.set_corner_radius_all(4)
+	card_bg.add_theme_stylebox_override("panel", bg_style)
+	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	
+	# -- VBox：上半插画 + 下半信息 --
+	var card_vbox = VBoxContainer.new()
+	card_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card_vbox.add_theme_constant_override("separation", 2)
+	
+	# 插画区（TextureRect）
 	var illus_path: String = card_data.get("illustration", "")
-	var illus_tex: Texture2D = null
+	var illus_rect = TextureRect.new()
+	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	illus_rect.custom_minimum_size = Vector2(124, 100)
 	if illus_path != "":
-		illus_tex = load(illus_path) as Texture2D
+		var tex: Texture2D = load(illus_path) as Texture2D
+		if tex:
+			illus_rect.texture = tex
+		else:
+			push_warning("[BattleScene] 卡牌插画加载失败: %s" % illus_path)
+			illus_rect.texture = null
 	
-	# 用 StyleBoxTexture 绘制卡面背景（有插画用插画，无插画用类型色底）
-	var card_style = StyleBoxTexture.new()
-	if illus_tex:
-		card_style.texture = illus_tex
-	else:
-		# 无插画时用类型色纯色底
-		var fallback = StyleBoxFlat.new()
-		fallback.bg_color = Color(type_color.r * 0.3, type_color.g * 0.3, type_color.b * 0.3, 0.9)
-		fallback.border_color = type_color
-		fallback.set_border_width_all(2)
-		fallback.set_content_margin_all(6)
-		card_panel.add_theme_stylebox_override("panel", fallback)
+	# 信息区（暗色底 + 文字）
+	var info_panel = PanelContainer.new()
+	var info_style = StyleBoxFlat.new()
+	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.9)
+	info_style.set_content_margin_all(4)
+	info_style.set_corner_radius_all(2)
+	info_panel.add_theme_stylebox_override("panel", info_style)
 	
-	if illus_tex:
-		card_style.texture_margin_left = 4
-		card_style.texture_margin_right = 4
-		card_style.texture_margin_top = 4
-		card_style.texture_margin_bottom = 40  # 底部留空给文字区
-		card_panel.add_theme_stylebox_override("panel", card_style)
-	
-	# -- 信息标签叠加在卡面底部 --
 	var info_label = Label.new()
 	info_label.text = "%s\n%d真元 | %s" % [
 		card_data.get("name", "?"),
@@ -450,33 +464,34 @@ func _add_card_to_ui(card_id: String) -> void:
 	info_label.add_theme_font_size_override("font_size", 11)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 贴在卡面底部
-	info_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	info_label.position.y = -36
-	info_label.offset_top = -36
+	info_panel.add_child(info_label)
 	
-	card_panel.tooltip_text = "%s (费%d): %s" % [
+	card_vbox.add_child(illus_rect)
+	card_vbox.add_child(info_panel)
+	
+	# 点击层（透明Button覆盖全卡）
+	var click_btn = Button.new()
+	click_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var transparent = StyleBoxFlat.new()
+	transparent.bg_color = Color.TRANSPARENT
+	click_btn.add_theme_stylebox_override("normal", transparent)
+	click_btn.add_theme_stylebox_override("hover", transparent)
+	click_btn.add_theme_stylebox_override("pressed", transparent)
+	click_btn.focus_mode = Control.FOCUS_NONE
+	
+	card_root.tooltip_text = "%s (费%d): %s" % [
 		card_data.get("name", ""),
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
 	
-	# 点击用透明Button覆盖整个卡面
-	var click_btn = Button.new()
-	click_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var click_style = StyleBoxFlat.new()
-	click_style.bg_color = Color.TRANSPARENT
-	click_btn.add_theme_stylebox_override("normal", click_style)
-	click_btn.add_theme_stylebox_override("hover", click_style)
-	click_btn.add_theme_stylebox_override("pressed", click_style)
-	click_btn.focus_mode = Control.FOCUS_NONE
+	click_btn.pressed.connect(_on_card_played.bind(card_id, card_root))
+	card_bg.add_child(card_vbox)
+	card_bg.add_child(click_btn)
+	card_root.add_child(card_bg)
 	
-	click_btn.pressed.connect(_on_card_played.bind(card_id, card_panel))
-	card_panel.add_child(info_label)
-	card_panel.add_child(click_btn)
-	
-	hand_container.add_child(card_panel)
-	card_ui_nodes.append(card_panel)
+	hand_container.add_child(card_root)
+	card_ui_nodes.append(card_root)
 
 
 func _on_card_played(card_id: String, card_btn: Control) -> void:
