@@ -10,5 +10,6 @@
 		{"kind": "BLOCK", "amount": 5, "target": "SELF"}
 	],
 	"rarity": "COMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/jinzhongzhao.png"
 }

@@ -10,5 +10,6 @@
 		{"kind": "DAMAGE", "amount": 8, "target": "ENEMY", "damage_type": "fire"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/lieyanshan.png"
 }

@@ -10,5 +10,6 @@
 		{"kind": "DAMAGE", "amount": 6, "target": "ENEMY", "damage_type": "fire"}
 	],
 	"rarity": "COMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/fireball.png"
 }

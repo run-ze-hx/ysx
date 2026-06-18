@@ -10,5 +10,6 @@
 		{"kind": "BLOCK", "amount": 8, "target": "SELF"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": ""
 }

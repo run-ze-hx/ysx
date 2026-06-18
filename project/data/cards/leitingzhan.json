@@ -10,5 +10,6 @@
 		{"kind": "DAMAGE", "amount": 10, "target": "ENEMY", "damage_type": "lightning"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/leitingzhan.png"
 }

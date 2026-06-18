@@ -11,5 +11,6 @@
 		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "freeze"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/hanbingci.png"
 }

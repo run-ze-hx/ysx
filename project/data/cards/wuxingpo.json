@@ -10,5 +10,6 @@
 		{"kind": "DAMAGE", "amount": 7, "target": "ENEMY", "damage_type": "true"}
 	],
 	"rarity": "RARE",
-	"exhaust": true
+	"exhaust": true,
+	"illustration": ""
 }

@@ -10,5 +10,6 @@
 		{"kind": "APPLY_STATUS", "amount": 1, "target": "ENEMY", "status_id": "vulnerable"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": ""
 }

@@ -11,5 +11,6 @@
 		{"kind": "ADD_MANA", "amount": 1, "target": "SELF"}
 	],
 	"rarity": "UNCOMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": ""
 }

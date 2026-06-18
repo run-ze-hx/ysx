@@ -10,5 +10,6 @@
 		{"kind": "DRAW", "amount": 2, "target": "SELF"}
 	],
 	"rarity": "COMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/ningshen.png"
 }

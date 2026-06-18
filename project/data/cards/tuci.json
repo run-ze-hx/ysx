@@ -10,5 +10,6 @@
 		{"kind": "DAMAGE", "amount": 4, "target": "ENEMY", "damage_type": "normal"}
 	],
 	"rarity": "COMMON",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": "res://assets/art/card/tuci.png"
 }

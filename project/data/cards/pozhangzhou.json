@@ -11,5 +11,6 @@
 		{"kind": "APPLY_STATUS", "amount": 2, "target": "ENEMY", "status_id": "burn"}
 	],
 	"rarity": "RARE",
-	"exhaust": false
+	"exhaust": false,
+	"illustration": ""
 }
