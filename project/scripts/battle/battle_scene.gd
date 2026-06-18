@@ -75,12 +75,15 @@ var current_battle_node_type: String = ""
 # -- 卡牌UI节点缓存 --
 var card_ui_nodes: Array[Control] = []
 
+# -- 卡牌悬停基准Y --
+var _card_base_y: Dictionary = {}
+
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
 
-# -- 卡牌尺寸（横向布局用较小卡牌） --
-const CARD_W: float = 130.0
-const CARD_H: float = 180.0
+# -- 卡牌尺寸（234x324，与f016e58一致） --
+const CARD_W: float = 234.0
+const CARD_H: float = 324.0
 
 # -- 角色立绘最大高度（不超过屏幕1/3） --
 const MAX_SPRITE_H_RATIO: float = 0.28
@@ -99,6 +102,9 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_font_sizes()
 	result_panel.visible = false
+
+	# 卡牌叠放效果：负间距让卡牌重叠，底端对齐
+	hand_container.add_theme_constant_override("separation", -144)
 
 	# 停止封面BGM
 	AudioManager.stop_bgm()
@@ -138,6 +144,7 @@ func _load_player_sprite() -> void:
 		player_sprite.texture = tex
 		player_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		player_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		player_sprite.flip_h = true  # 主角朝向敌人（翻转左右）
 		# 限制立绘大小不超过屏幕1/3
 		var vp_h: float = get_viewport_rect().size.y
 		var max_h: float = vp_h * MAX_SPRITE_H_RATIO
@@ -423,6 +430,8 @@ func start_battle(enemy: String) -> void:
 	end_turn_btn.disabled = false
 	_assault_interrupted = false
 
+	_card_base_y.clear()
+
 	battle_log.clear()
 	_log("[color=yellow]战斗开始！面对 %s[/color]" % enemy_data.get("name", "未知敌人"))
 
@@ -503,26 +512,39 @@ func _add_card_to_ui(card_id: String) -> void:
 		"DERIVED": type_label_text = "衍生"
 		_: type_label_text = card_type
 
-	# 卡牌根节点
+	# 卡牌根节点（clip_contents裁切溢出图片，实现cover效果）
 	var card_root = Control.new()
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
+	card_root.z_index = card_ui_nodes.size()
+	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
 
-	# 暗色底板
+	# 3D立体阴影（偏移右下，营造叠放深度）
+	var card_shadow = Panel.new()
+	card_shadow.position = Vector2(6, 7)
+	card_shadow.size = Vector2(CARD_W, CARD_H)
+	var shadow_style = StyleBoxFlat.new()
+	shadow_style.bg_color = Color(0, 0, 0, 0.35)
+	shadow_style.set_corner_radius_all(18)
+	shadow_style.set_border_width_all(0)
+	card_shadow.add_theme_stylebox_override("panel", shadow_style)
+	card_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# 暗色底板（无图时也可见）
 	var card_bg = Panel.new()
 	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg_style = StyleBoxFlat.new()
 	bg_style.bg_color = Color(0.12, 0.08, 0.18, 0.95)
-	bg_style.set_corner_radius_all(12)
+	bg_style.set_corner_radius_all(16)
 	bg_style.set_border_width_all(0)
 	card_bg.add_theme_stylebox_override("panel", bg_style)
 	card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# 插画
+	# 插画（直接设置position/size，clip_contents裁切溢出）
 	var illus_path: String = card_data.get("illustration", "")
 	var illus_rect = TextureRect.new()
-	illus_rect.position = Vector2(4, 4)
-	illus_rect.size = Vector2(CARD_W - 8, CARD_H - 55)
+	illus_rect.position = Vector2(6, 6)
+	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 12)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	if illus_path != "":
@@ -538,8 +560,8 @@ func _add_card_to_ui(card_id: String) -> void:
 	var border_style = StyleBoxFlat.new()
 	border_style.bg_color = Color.TRANSPARENT
 	border_style.border_color = type_color
-	border_style.set_border_width_all(2)
-	border_style.set_corner_radius_all(12)
+	border_style.set_border_width_all(3)
+	border_style.set_corner_radius_all(16)
 	card_border.add_theme_stylebox_override("panel", border_style)
 	card_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -547,19 +569,19 @@ func _add_card_to_ui(card_id: String) -> void:
 	var type_tag = Label.new()
 	type_tag.text = type_label_text
 	type_tag.position = Vector2(6, 4)
-	type_tag.add_theme_font_size_override("font_size", 11)
+	type_tag.add_theme_font_size_override("font_size", 14)
 	type_tag.add_theme_color_override("font_color", type_color)
 	type_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	type_tag.add_theme_constant_override("outline_size", 2)
 
-	# 信息叠加层
+	# 信息叠加层（半透明底，定位在卡牌底部）
 	var info_panel = PanelContainer.new()
-	info_panel.position = Vector2(3, CARD_H - 48)
-	info_panel.size = Vector2(CARD_W - 6, 44)
+	info_panel.position = Vector2(5, CARD_H - 50)
+	info_panel.size = Vector2(CARD_W - 10, 45)
 	var info_style = StyleBoxFlat.new()
 	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.85)
-	info_style.set_content_margin_all(4)
-	info_style.set_corner_radius_all(8)
+	info_style.set_content_margin_all(5)
+	info_style.set_corner_radius_all(10)
 	info_panel.add_theme_stylebox_override("panel", info_style)
 
 	var info_label = Label.new()
@@ -568,7 +590,7 @@ func _add_card_to_ui(card_id: String) -> void:
 		card_data.get("cost", 0),
 		card_data.get("description", "")
 	]
-	info_label.add_theme_font_size_override("font_size", 12)
+	info_label.add_theme_font_size_override("font_size", 16)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_panel.add_child(info_label)
@@ -594,7 +616,8 @@ func _add_card_to_ui(card_id: String) -> void:
 	click_btn.mouse_entered.connect(_on_card_hover_enter.bind(card_root))
 	click_btn.mouse_exited.connect(_on_card_hover_exit.bind(card_root))
 
-	# 子节点添加顺序
+	# 子节点添加顺序：阴影→底板→插画→边框→信息→按钮
+	card_root.add_child(card_shadow)
 	card_root.add_child(card_bg)
 	card_root.add_child(illus_rect)
 	card_root.add_child(card_border)
@@ -606,26 +629,34 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_ui_nodes.append(card_root)
 
 
-## -- 卡牌悬停动画（简单上移+放大） --
+## -- 卡牌悬停动画（斗地主风格：浮起+放大+置顶） --
 
 
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	card.z_index = 200
+	_card_base_y[card] = card.position.y
+	# 悬停时z_index拉到最高，盖住所有其他卡牌
+	card.z_index = 100
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.1, 1.1), 0.1).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", card.position.y - 20, 0.1).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.08, 1.08), 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", card.position.y - 25, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 
 func _on_card_hover_exit(card: Control) -> void:
 	if not is_instance_valid(card):
+		_card_base_y.erase(card)
 		return
+	var base_y: float = _card_base_y.get(card, card.position.y + 25)
+	_card_base_y.erase(card)
+	# 还原z_index到原来的叠放顺序位置
 	var idx = card_ui_nodes.find(card)
-	card.z_index = 10 + abs(card_ui_nodes.size() / 2 - idx) if idx >= 0 else 0
+	card.z_index = idx if idx >= 0 else 0
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.1).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", card.position.y + 20, 0.1).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", base_y, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 
 func _on_card_played(card_id: String, card_btn: Control) -> void:
@@ -664,6 +695,7 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	else:
 		discard_pile.append(card_id)
 
+	_card_base_y.erase(card_btn)
 	card_btn.queue_free()
 	card_ui_nodes.erase(card_btn)
 
@@ -888,6 +920,7 @@ func _on_end_turn() -> void:
 	for card_id in hand:
 		discard_pile.append(card_id)
 	hand.clear()
+	_card_base_y.clear()
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()
