@@ -1,16 +1,48 @@
 {
   "id": "shuigui",
   "name": "水鬼",
-  "tags": ["common", "ghost", "qi"],
+  "tags": [
+    "common",
+    "ghost",
+    "qi"
+  ],
   "max_hp": 30,
   "ai": "defensive",
   "sprite": "res://assets/art/enemy/shuigui.png",
   "icon": "res://assets/art/enemy/icon_shuigui.png",
-  "bg": "res://assets/art/bg/swamp_night.png",
+  "bg": "res://assets/art/bg/swamp_night.jpg",
   "intents": [
-    {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "寒水侵袭 5"},
-    {"kind": "DEFEND", "amount": 6, "target": "SELF", "display": "水雾遮蔽 6"},
-    {"kind": "CAST", "amount": 4, "target": "PLAYER", "display": "溺水缠魂 4", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 1, "target": "ENEMY"}]}
+    {
+      "kind": "ATTACK",
+      "amount": 5,
+      "target": "PLAYER",
+      "display": "寒水侵袭 5"
+    },
+    {
+      "kind": "DEFEND",
+      "amount": 6,
+      "target": "SELF",
+      "display": "水雾遮蔽 6"
+    },
+    {
+      "kind": "CAST",
+      "amount": 4,
+      "target": "PLAYER",
+      "display": "溺水缠魂 4",
+      "effects": [
+        {
+          "kind": "APPLY_STATUS",
+          "status_id": "burn",
+          "amount": 1,
+          "target": "ENEMY"
+        }
+      ]
+    }
   ],
-  "drops": {"lingqi": 7, "cards": [], "relics": [], "elixirs": []}
+  "drops": {
+    "lingqi": 7,
+    "cards": [],
+    "relics": [],
+    "elixirs": []
+  }
 }

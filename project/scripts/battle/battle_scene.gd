@@ -210,15 +210,15 @@ func _position_dynamic_ui() -> void:
 	# 角色可视高度（估算为屏幕1/3区域高度的0.6）
 	var sprite_h: float = get_viewport_rect().size.y * MAX_SPRITE_H_RATIO * 0.6
 	var hp_bar_h: float = 16.0
-	var hp_offset_y: float = 10.0  # HP条在角色底部下方偏移
+	var hp_offset_y: float = 20.0  # HP条在角色中心点下方偏移
 	var p_bar_w: float = 140.0
 
-	# ===== 血条放在角色正下方 =====
+	# ===== 血条放在角色中心点下方 =====
 
-	# 主角HP条（中心对齐到主角中心X，放在角色底部下方）
+	# 主角HP条（中心对齐到主角中心X，放在角色中心点下方）
 	player_hp_bar.global_position = Vector2(
 		p_center.x - p_bar_w * 0.5,
-		p_center.y + sprite_h * 0.5 + hp_offset_y
+		p_center.y + hp_offset_y
 	)
 	player_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
 
@@ -235,10 +235,10 @@ func _position_dynamic_ui() -> void:
 		player_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# 敌人HP条（中心对齐到敌人中心X，放在角色底部下方）
+	# 敌人HP条（中心对齐到敌人中心X，放在角色中心点下方）
 	enemy_hp_bar.global_position = Vector2(
 		e_center.x - p_bar_w * 0.5,
-		e_center.y + sprite_h * 0.5 + hp_offset_y
+		e_center.y + hp_offset_y
 	)
 	enemy_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
 
@@ -421,17 +421,31 @@ func _load_player_sprite() -> void:
 
 
 ## 切换主角动画状态（idle/attack），短暂显示后回到idle
+## 动态调整scale使不同动画帧的视觉高度一致（idle帧306px，attack帧166px）
 func _set_player_anim(anim_name: String, duration: float = 0.6) -> void:
 	if player_sprite.sprite_frames == null:
 		return
 	if not player_sprite.sprite_frames.has_animation(anim_name):
 		anim_name = "idle"
 	player_sprite.play(anim_name)
-	# 非idle动画短暂播放后回到idle
+	player_sprite.flip_h = true
+
+	# 动态调整scale：idle帧306高,attack帧166高,保持视觉高度一致
+	if anim_name == "attack":
+		# attack帧166高 → 需放大到与idle(306*0.8=244.8)相同视觉高度
+		# scale = 244.8 / 166 ≈ 1.476
+		player_sprite.scale = Vector2(1.476, 1.476)
+	else:
+		player_sprite.scale = Vector2(0.8, 0.8)
+
+	# 非idle动画短暂播放后回到idle（同时还原scale）
 	if anim_name != "idle" and duration > 0:
 		var tween = create_tween()
 		tween.tween_interval(duration)
-		tween.tween_callback(func(): player_sprite.play("idle"))
+		tween.tween_callback(func():
+			player_sprite.play("idle")
+			player_sprite.scale = Vector2(0.8, 0.8)
+		)
 
 
 ## 初始化特效层
@@ -1335,6 +1349,10 @@ func _start_enemy_turn() -> void:
 
 	_process_enemy_statuses_start()
 	enemy_block = 0
+
+	# 重要：灼烧/触电等debuff扣血后必须先同步血条再判断死亡
+	enemy_hp = max(0, enemy_hp)
+	_update_ui()
 
 	if enemy_hp <= 0:
 		_on_battle_victory()

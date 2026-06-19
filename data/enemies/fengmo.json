@@ -1,16 +1,40 @@
 {
   "id": "fengmo",
   "name": "风魔",
-  "tags": ["common", "elemental", "qi"],
+  "tags": [
+    "common",
+    "elemental",
+    "qi"
+  ],
   "max_hp": 24,
   "ai": "aggressive",
   "sprite": "res://assets/art/enemy/fengmo.png",
   "icon": "res://assets/art/enemy/icon_fengmo.png",
-  "bg": "res://assets/art/bg/wind_peak.png",
+  "bg": "res://assets/art/bg/wind_peak.jpg",
   "intents": [
-    {"kind": "ATTACK", "amount": 7, "target": "PLAYER", "display": "风刃切割 7"},
-    {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "狂风连斩 5"},
-    {"kind": "DEFEND", "amount": 3, "target": "SELF", "display": "风遁隐身 3"}
+    {
+      "kind": "ATTACK",
+      "amount": 7,
+      "target": "PLAYER",
+      "display": "风刃切割 7"
+    },
+    {
+      "kind": "ATTACK",
+      "amount": 5,
+      "target": "PLAYER",
+      "display": "狂风连斩 5"
+    },
+    {
+      "kind": "DEFEND",
+      "amount": 3,
+      "target": "SELF",
+      "display": "风遁隐身 3"
+    }
   ],
-  "drops": {"lingqi": 7, "cards": [], "relics": [], "elixirs": []}
+  "drops": {
+    "lingqi": 7,
+    "cards": [],
+    "relics": [],
+    "elixirs": []
+  }
 }

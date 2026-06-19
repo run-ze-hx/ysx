@@ -1,17 +1,61 @@
 {
   "id": "qianniansheyao",
   "name": "千年蛇妖",
-  "tags": ["elite", "beast", "qi"],
+  "tags": [
+    "elite",
+    "beast",
+    "qi"
+  ],
   "max_hp": 65,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/qianniansheyao.png",
   "icon": "res://assets/art/enemy/icon_qianniansheyao.png",
-  "bg": "res://assets/art/bg/snake_cave.png",
+  "bg": "res://assets/art/bg/snake_cave.jpg",
   "intents": [
-    {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "蛇尾横扫 12"},
-    {"kind": "DEFEND", "amount": 10, "target": "SELF", "display": "蛇鳞护体 10"},
-    {"kind": "ATTACK", "amount": 15, "target": "PLAYER", "display": "毒牙噬咬 15", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 3, "target": "ENEMY"}]},
-    {"kind": "ATTACK", "amount": 8, "target": "PLAYER", "display": "缠绕绞杀 8"}
+    {
+      "kind": "ATTACK",
+      "amount": 12,
+      "target": "PLAYER",
+      "display": "蛇尾横扫 12"
+    },
+    {
+      "kind": "DEFEND",
+      "amount": 10,
+      "target": "SELF",
+      "display": "蛇鳞护体 10"
+    },
+    {
+      "kind": "ATTACK",
+      "amount": 15,
+      "target": "PLAYER",
+      "display": "毒牙噬咬 15",
+      "effects": [
+        {
+          "kind": "APPLY_STATUS",
+          "status_id": "burn",
+          "amount": 3,
+          "target": "ENEMY"
+        }
+      ]
+    },
+    {
+      "kind": "ATTACK",
+      "amount": 8,
+      "target": "PLAYER",
+      "display": "缠绕绞杀 8"
+    }
   ],
-  "drops": {"lingqi": 18, "cards": ["leitingzhan", "hanbingci"], "relics": ["relic_huxinyu"], "elixirs": ["elixir_huixuedan"]}
+  "drops": {
+    "lingqi": 18,
+    "cards": [
+      "leitingzhan",
+      "hanbingci"
+    ],
+    "relics": [
+      "relic_huxinyu"
+    ],
+    "elixirs": [
+      "elixir_huixuedan"
+    ]
+  }
 }
