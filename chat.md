@@ -717,4 +717,21 @@ main 分支快进从 b3db318 到 da742d1，新增大量内容：
 
 ## 对话记录 — 2026-06-19 20:53
 
-- 用户：错误 (337, 13)： Expected end of statement after expression, found ":" instead. @project/scripts/story_scene.gd  Parser Error: Expected end of statement after expression, found ":" instead. 同样的问题不要再犯，检查同类型的问题和潜在的问题，解决它
+- 用户：错误 (337, 13)： Expected end of statement after expression, found ":" instead. @project/scripts/story_scene.gd  Parser Error: Expected end of statement after expression, found ":" instead. 同样的问题不要再犯，检查同类型的问题和潜在的问题，解决它。补充：错误 (334, 9)： Expected ":" or "when" after "match" patterns.，也需一并解决。
+- Claude：
+  - 根因定位：`project/scripts/story_scene.gd` 的 `_execute_event_effect()` 在外层 `match kind:` 的 `"add_item":` 分支 body 里**直接**嵌套了 `match type:`。内层 match 的 patterns（`"card":` 等）与外层分支 body 同缩进，GDScript 解析器无法区分边界，因此报 334:9 和 337:13。
+  - 全文扫描：用 Grep 列出项目内所有 `match` 语句，逐一核对，确认只有 story_scene.gd:334 一处是"直接嵌套"。battle_scene.gd:1135 的 `match damage_type:` 虽然也在 match 分支里，但外面还包了一层 `if target == "ENEMY":`，缩进差异明显，可正常解析，不算 bug。
+  - 修复：把 story_scene.gd 内层 `match type:` 改写成 `if type == "card"/elif == "relic"/elif == "elixir"/elif == "technique"`，逻辑完全等价；外层 `match kind` 的 `"set_var" / "add_item" / "add_hp" / "add_lingqi"` 四个分支结构保持不变。
+  - 防止重犯：把"GDScript 不要在 match 分支里直接嵌套 match"写入记忆（`feedback_gdscript_nested_match.md`），今后遇到同类分支需求默认用 if/elif；若必须在 match 分支里再分支，至少包一层 if/for 拉开缩进。
+
+## 对话记录 — 2026-06-19 21:12
+
+- 用户：1. 敌人增强不应在战斗回合结束时触发，而应在地图上每通过一个节点后增强后续敌人（HP/攻击/防御）。修正这个逻辑。 2. 列出游戏中还没有图片素材的敌人，并给出可用于生成精灵图的提示词。
+- Claude：开始排查现状——
+  - 修复 #1：把 `battle_scene.gd` 的 `_start_enemy_turn()` 里"每回合增强（HP+30/45、伤害防御×1.25/1.5）"的代码块整段移除，改在 `start_battle()` 中、精英倍率之后追加一段"地图节点递增"逻辑：`steps = max(0, GameState.visited_nodes.size() - 1)`，对非 Boss 敌人按 `普通 HP+30×steps / 乘 1.25^steps`、`精英 HP+45×steps / 乘 1.5^steps` 整体一次性缩放 `enemy_max_hp / enemy_hp / enemy_intents.amount`，并在战斗日志输出 `地图递增 ×N步` 提示。原有精英 inherent ×1.5 保留，与节点递增叠加。
+  - 排查 #2：扫了 `project/assets/art/enemy/` 与 `project/data/enemies/*.json` 的 sprite 字段，并与 `world_map.gd` 的敌人池 `NORMAL_ENEMIES / ELITE_ENEMIES` 及 `realms/qi_*.json` 的 boss 字段交叉比对。已存在主精灵：`fengmo.png / shanlangyao.png / shujing.png / zhizhujing.png`。**缺主精灵但被敌人池/boss 引用的共 7 个**：火鸦 huoya、水鬼 shuigui、石像鬼 shixianggui（只有 icon）、土匪修士 tufeixiushi、千年蛇妖 qianniansheyao（qi_2 boss/精英）、邪修散修 xieuxiasanxiu（qi_3 boss/精英）、瓶颈·灵气风暴 boss_liangi（qi_4 boss）。旧英文命名那一批（bandit/fire_crow/wolf_demon/magic_robber 等）已不在活跃敌人池中，可视为废弃，不补图。
+  - 参考样式：调用图像分析接口解析现有 `shanlangyao.png`，确认风格为"深色基调 + 鲜艳能量点缀 + 戏剧打光 + 粗描边 + 透明背景 + 竖向 2:1 比例 + 仙侠魔改妖兽"的 2D 游戏精灵。已据此风格为 7 个缺图敌人各写一段中文提示词，回复给用户。
+
+## 对话记录 — 2026-06-19 21:30
+
+- 用户：现在在地图场景的法宝选项点击后没有任何效果，点击法宝按钮后，应该可以从已获得的法宝中选择一件进行装备，然后获得相应的装备效果，卸下后去掉相应的装备效果。

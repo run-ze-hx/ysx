@@ -699,6 +699,22 @@ func start_battle(enemy: String) -> void:
 				intent["amount"] = int(intent["amount"] * 1.5)
 		_log("[color=orange]精英战斗！敌人血量和伤害×1.5[/color]")
 
+	# 地图节点递增：每通过一个地图节点，后续敌人增强
+	# 普通怪 HP+30/步、伤害与防御×1.25/步；精英怪 HP+45/步、×1.5/步；Boss 不增强
+	var steps: int = max(0, GameState.visited_nodes.size() - 1)
+	if steps > 0 and not enemy_data.get("tags", []).has("boss"):
+		var is_elite_node: bool = (current_battle_node_type == "ELITE")
+		var hp_per_step: int = 45 if is_elite_node else 30
+		var mult_per_step: float = 1.5 if is_elite_node else 1.25
+		var hp_inc_total: int = hp_per_step * steps
+		var mult_total: float = pow(mult_per_step, steps)
+		enemy_max_hp += hp_inc_total
+		enemy_hp = enemy_max_hp
+		for intent in enemy_intents:
+			if intent.has("amount"):
+				intent["amount"] = int(intent["amount"] * mult_total)
+		_log("[color=red]地图递增 ×%d步：HP+%d，伤害/防御×%.2f[/color]" % [steps, hp_inc_total, mult_total])
+
 	# 加载敌人立绘（AnimatedSprite2D方式）
 	var enemy_tex_path: String = enemy_data.get("sprite", "")
 	if enemy_tex_path != "":
@@ -1416,18 +1432,7 @@ func _on_end_turn() -> void:
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
 
-	# 敌人每回合增强：普通怪HP+30伤害防御×1.25，精英怪HP+45伤害防御×1.5
-	var is_elite: bool = enemy_data.get("tags", []).has("elite")
-	var is_boss: bool = enemy_data.get("tags", []).has("boss")
-	if not is_boss:
-		var hp_inc: int = 45 if is_elite else 30
-		var mult: float = 1.5 if is_elite else 1.25
-		enemy_max_hp += hp_inc
-		enemy_hp += hp_inc
-		# 缩放所有意图的伤害和防御
-		for intent in enemy_intents:
-			intent["amount"] = int(intent.get("amount", 0) * mult)
-		_log("  [color=red]敌人增强！HP+%d，伤害/防御×%.2f[/color]" % [hp_inc, mult])
+	# 敌人增强已改为"地图节点通过时"触发（见 start_battle），回合内不再增长
 
 	_process_enemy_statuses_start()
 	enemy_block = 0

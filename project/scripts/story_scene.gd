@@ -331,18 +331,18 @@ func _execute_event_effect(eff: Dictionary) -> void:
 			if id.begins_with("technique_"):
 				id = id.replace("technique_", "")
 				type = "technique"
-		match type:
-			"card":
+			# 用 if/elif 代替嵌套 match（GDScript 对 match 分支内直接嵌套 match 的解析有歧义）
+			if type == "card":
 				GameState.add_card_to_deck(id)
-			"relic":
+			elif type == "relic":
 				# 存入owned_relics，可在法宝界面装备
 				var owned: Array = GameState.variables.get("owned_relics", [])
 				if id not in owned:
 					owned.append(id)
 				GameState.variables["owned_relics"] = owned
-			"elixir":
+			elif type == "elixir":
 				GameState.add_elixir(id)
-			"technique":
+			elif type == "technique":
 				# 功法已经通过new_game初始化，这里不重复添加
 				pass
 		"add_hp":
