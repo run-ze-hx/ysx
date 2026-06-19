@@ -698,7 +698,7 @@ func start_battle(enemy: String) -> void:
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
 		if bg_tex:
 			background_rect.texture = bg_tex
-			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVER
+			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			background_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		else:
 			push_warning("[BattleScene] 战斗背景加载失败: %s" % bg_path)
@@ -835,7 +835,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	illus_rect.position = Vector2(6, 6)
 	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 12)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVER
+	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var has_illus: bool = false
 	if illus_path != "":
 		var tex: Texture2D = load(illus_path) as Texture2D

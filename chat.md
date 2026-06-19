@@ -640,3 +640,9 @@ main 分支快进从 b3db318 到 da742d1，新增大量内容：
 ## 对话记录 — 2026-06-19 17:36
 
 - 用户：错误 (366, 56)： Identifier "frame_h" not declared in the current scope.at.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h) @project/scripts/battle/battle_scene.gd ，这个地图到战斗场景的问题非常多，自己检查相关代码，给我跑通这个流程！
+
+---
+
+## 对话记录 — 2026-06-19 17:42
+
+- 用户：background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVER 错误 (701, 56)： Cannot find member "STRETCH_KEEP_ASPECT_COVER" in base "TextureRect". @project/scripts/battle/battle_scene.gd 。继续检查，类似的问题不要再发生。
