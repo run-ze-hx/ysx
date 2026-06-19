@@ -1,7 +1,0 @@
-res://scripts/battle/battle_scene.gd
-res://scripts/story_scene.gd
-res://scenes/BattleScene.tscn
-res://scripts/boot_screen.gd
-res://scripts/world_map.gd
-res://scripts/autoload/game_state.gd
-res://scripts/reward_scene.gd

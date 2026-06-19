@@ -24,7 +24,6 @@ func _connect_signals() -> void:
 
 
 func _on_new_game() -> void:
-	AudioManager.play_sfx("cover_sword")
 	print("[BootScene] 开始新游戏")
 	var seed_val: int = RNGService.randi_range(0, 999999)
 	RNGService.reseed(seed_val)

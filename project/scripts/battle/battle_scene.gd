@@ -1299,15 +1299,14 @@ func _process_enemy_statuses_start() -> void:
 			"burn":
 				dmg = 2
 			"zhuoshao":
-				"zhuoshao":
-			# 灼烧：第1层每回合2血，每多1层伤害+1（2层=3血,3层=4血...），持续2回合
-			var zstacks: int = data.get("stacks", 1)
-			dmg = 2 + max(0, zstacks - 1) + GameState.variables.get("burn_damage_bonus", 0)
-			data["turns_left"] = data.get("turns_left", 2) - 1
-			if data["turns_left"] <= 0:
-				to_remove.append(status_id)
-			_log("  [color=orange]灼烧发作(%d层) -%d血[/color]" % [zstacks, dmg])
-			_show_hit_effect("sprite_fire")
+				# 灼烧：第1层每回合2血，每多1层伤害+1（2层=3血,3层=4血...），持续2回合
+				var zstacks: int = data.get("stacks", 1)
+				dmg = 2 + max(0, zstacks - 1) + GameState.variables.get("burn_damage_bonus", 0)
+				data["turns_left"] = data.get("turns_left", 2) - 1
+				if data["turns_left"] <= 0:
+					to_remove.append(status_id)
+				_log("  [color=orange]灼烧发作(%d层) -%d血[/color]" % [zstacks, dmg])
+				_show_hit_effect("sprite_fire")
 			"chudian":
 				# 触电：每回合扣2点血，持续2回合
 				dmg = 2
