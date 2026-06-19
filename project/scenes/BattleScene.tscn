@@ -108,8 +108,8 @@ anchor_bottom = 0.66
 
 [node name="PlayerSection" type="Control" parent="BattleArea" unique_id=1137644850]
 layout_mode = 1
-anchor_left = 0.05
-anchor_right = 0.45
+anchor_left = 0.15
+anchor_right = 0.48
 anchor_bottom = 1.0
 
 [node name="PlayerSprite" type="AnimatedSprite2D" parent="BattleArea/PlayerSection" unique_id=1254603896]
@@ -122,8 +122,8 @@ flip_h = true
 
 [node name="EnemySection" type="Control" parent="BattleArea" unique_id=562860612]
 layout_mode = 1
-anchor_left = 0.55
-anchor_right = 0.95
+anchor_left = 0.52
+anchor_right = 0.85
 anchor_bottom = 1.0
 
 [node name="EnemySprite" type="AnimatedSprite2D" parent="BattleArea/EnemySection" unique_id=232471951]

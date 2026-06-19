@@ -81,15 +81,15 @@ var current_battle_node_type: String = ""
 var card_ui_nodes: Array[Control] = []
 
 # -- 卡牌悬停：固定常量，避免反复累积升高bug --
-const CARD_HOVER_UP_PX: float = 30.0   # 悬停时上浮30px
+const CARD_HOVER_UP_PX: float = 20.0   # 悬停时上浮20px
 var card_rest_y: float = 0.0           # 所有卡牌的共同基准Y（SIZE_SHRINK_CENTER下一致）
 
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
 
 # -- 卡牌尺寸（234x324，与f016e58一致） --
-const CARD_W: float = 234.0
-const CARD_H: float = 324.0
+const CARD_W: float = 160.0
+const CARD_H: float = 220.0
 
 # -- 角色立绘最大高度（不超过屏幕1/3） --
 const MAX_SPRITE_H_RATIO: float = 0.28
@@ -203,9 +203,9 @@ func _position_dynamic_ui() -> void:
 	if not player_hp_bar or not enemy_hp_bar:
 		return
 
-	# === 精灵定位：放在屏幕高度的2/3处 ===
+	# === 精灵定位：放在屏幕高度的2/3处再往上80px ===
 	var screen_h: float = get_viewport_rect().size.y
-	var target_sprite_y: float = screen_h * 2.0 / 3.0  # 2/3屏幕高度
+	var target_sprite_y: float = screen_h * 2.0 / 3.0 - 80.0  # 2/3屏幕高度往上80px
 	# PlayerSprite和EnemySprite的position是相对其section的
 	# section.global_position.y = battle_area.global_position.y（section从BattleArea顶部开始）
 	var ba_global_y: float = battle_area.get_global_rect().position.y
@@ -844,11 +844,11 @@ func _add_card_to_ui(card_id: String) -> void:
 
 	# 3D立体阴影（偏移右下，营造叠放深度）
 	var card_shadow = Panel.new()
-	card_shadow.position = Vector2(6, 7)
+	card_shadow.position = Vector2(4, 5)
 	card_shadow.size = Vector2(CARD_W, CARD_H)
 	var shadow_style = StyleBoxFlat.new()
 	shadow_style.bg_color = Color(0, 0, 0, 0.35)
-	shadow_style.set_corner_radius_all(18)
+	shadow_style.set_corner_radius_all(12)
 	shadow_style.set_border_width_all(0)
 	card_shadow.add_theme_stylebox_override("panel", shadow_style)
 	card_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -858,7 +858,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg_style = StyleBoxFlat.new()
 	bg_style.bg_color = Color(0.12, 0.08, 0.18, 0.95)
-	bg_style.set_corner_radius_all(16)
+	bg_style.set_corner_radius_all(10)
 	bg_style.set_border_width_all(0)
 	card_bg.add_theme_stylebox_override("panel", bg_style)
 	card_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -866,8 +866,8 @@ func _add_card_to_ui(card_id: String) -> void:
 	# 插画（直接设置position/size，clip_contents裁切溢出）
 	var illus_path: String = card_data.get("illustration", "")
 	var illus_rect = TextureRect.new()
-	illus_rect.position = Vector2(6, 6)
-	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 12)
+	illus_rect.position = Vector2(4, 4)
+	illus_rect.size = Vector2(CARD_W - 8, CARD_H - 8)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var has_illus: bool = false
@@ -893,8 +893,8 @@ func _add_card_to_ui(card_id: String) -> void:
 	# 类型标签（左上角）
 	var type_tag = Label.new()
 	type_tag.text = type_label_text
-	type_tag.position = Vector2(6, 4)
-	type_tag.add_theme_font_size_override("font_size", 14)
+	type_tag.position = Vector2(4, 2)
+	type_tag.add_theme_font_size_override("font_size", 11)
 	type_tag.add_theme_color_override("font_color", type_color)
 	type_tag.add_theme_color_override("font_outline_color", Color.BLACK)
 	type_tag.add_theme_constant_override("outline_size", 2)
@@ -902,25 +902,24 @@ func _add_card_to_ui(card_id: String) -> void:
 	# 信息叠加层（有插画→底部，无插画→居中）
 	var info_panel = PanelContainer.new()
 	if has_illus:
-		info_panel.position = Vector2(5, CARD_H - 50)
-		info_panel.size = Vector2(CARD_W - 10, 45)
+		info_panel.position = Vector2(3, CARD_H - 36)
+		info_panel.size = Vector2(CARD_W - 6, 32)
 	else:
-		# 无插画卡牌：信息面板居中显示，更大尺寸
-		info_panel.position = Vector2(5, (CARD_H - 70) * 0.5)
-		info_panel.size = Vector2(CARD_W - 10, 70)
+		# 无插画卡牌：信息面板居中显示
+		info_panel.position = Vector2(3, (CARD_H - 50) * 0.5)
+		info_panel.size = Vector2(CARD_W - 6, 50)
 	var info_style = StyleBoxFlat.new()
 	info_style.bg_color = Color(0.08, 0.06, 0.14, 0.85)
-	info_style.set_content_margin_all(5)
-	info_style.set_corner_radius_all(10)
+	info_style.set_content_margin_all(3)
+	info_style.set_corner_radius_all(8)
 	info_panel.add_theme_stylebox_override("panel", info_style)
 
 	var info_label = Label.new()
-	info_label.text = "%s\n%d真元 | %s" % [
+	info_label.text = "%s %d真" % [
 		card_data.get("name", "?"),
-		_get_card_cost(card_data),
-		card_data.get("description", "")
+		_get_card_cost(card_data)
 	]
-	info_label.add_theme_font_size_override("font_size", 16)
+	info_label.add_theme_font_size_override("font_size", 12)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_panel.add_child(info_label)
