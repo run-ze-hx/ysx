@@ -255,10 +255,7 @@ func _process(delta: float) -> void:
 			type_timer -= type_speed
 			char_index += 1
 			text_label.text = full_text.substr(0, char_index)
-			# 每隔几字播放打字音效
-			type_tick_counter += 1
-			if type_tick_counter % 3 == 0:
-				AudioManager.play_sfx("cover_bell")
+			# 剧情文字音效已移除
 		
 		if char_index >= full_text.length():
 			is_typing = false
@@ -304,7 +301,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_choice_selected(effects: Array, next_event_id: String) -> void:
-	AudioManager.play_sfx("cover_sword")
 	for eff in effects:
 		_execute_event_effect(eff)
 	

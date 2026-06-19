@@ -24,13 +24,19 @@ const SFX_PATHS: Dictionary = {
 	"attack_hit": "res://assets/audio/sfx/sfx_attack_hit.wav",
 	"shield_block": "res://assets/audio/sfx/sfx_shield_block.wav",
 	"enemy_attack": "res://assets/audio/sfx/sfx_enemy_attack.wav",
-	"victory": "res://assets/audio/sfx/sfx_victory.wav",
+	"victory": "res://assets/audio/sfx/sfx_game_won.mp3",
 	"defeat": "res://assets/audio/sfx/sfx_defeat.wav",
 	"mana_fail": "res://assets/audio/sfx/sfx_mana_fail.wav",
 	"end_turn": "res://assets/audio/sfx/sfx_end_turn.wav",
 	"turn_start": "res://assets/audio/sfx/sfx_turn_start.wav",
 	"cover_bell": "res://assets/audio/sfx/cover_bell.wav",
 	"cover_sword": "res://assets/audio/sfx/cover_sword.wav",
+	"slash": "res://assets/audio/sfx/sfx_slash.mp3",
+	"fireball": "res://assets/audio/sfx/sfx_fireball.mp3",
+	"lightning": "res://assets/audio/sfx/sfx_lightning.mp3",
+	"damage": "res://assets/audio/sfx/sfx_damage.mp3",
+	"hit": "res://assets/audio/sfx/sfx_hit.mp3",
+	"alert": "res://assets/audio/sfx/sfx_alert.mp3",
 }
 
 ## BGM路径映射

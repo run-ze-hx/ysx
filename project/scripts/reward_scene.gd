@@ -120,7 +120,6 @@ func _create_choices() -> void:
 
 
 func _on_choice(effect: String) -> void:
-	AudioManager.play_sfx("cover_bell")
 	match effect:
 		"max_hp":
 			GameState.max_hp += 10

@@ -272,16 +272,16 @@ func _position_dynamic_ui() -> void:
 		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# === 计算卡牌基准Y（SIZE_SHRINK_CENTER下所有卡牌Y一致）===
-	card_rest_y = max(0.0, (hand_container.size.y - CARD_H) * 0.5)
+	# === 计算卡牌基准Y（SIZE_SHRINK_END下卡牌底部对齐容器底部=屏幕底部）===
+	card_rest_y = max(0.0, hand_container.size.y - CARD_H)
 
 
 func _ready() -> void:
 	_connect_signals()
 	result_panel.visible = false
 
-	# 卡牌间距：卡牌宽度的3/5（正间距，不重叠）
-	hand_container.add_theme_constant_override("separation", int(CARD_W * 3.0 / 5.0))
+	# 卡牌叠放效果：负间距让卡牌重叠，可见部分为卡牌宽度的3/5
+	hand_container.add_theme_constant_override("separation", -int(CARD_W * 2.0 / 5.0))
 
 	# 动态创建HP条+状态图标栏（在BattleArea层，不跟随角色锚点）
 	_create_dynamic_ui()
@@ -848,7 +848,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
 	card_root.z_index = card_ui_nodes.size()
-	card_root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
 
 	# 3D立体阴影（偏移右下，营造叠放深度）
 	var card_shadow = Panel.new()
@@ -1115,7 +1115,14 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				if enemy_block > 0:
 					_log("  [color=blue]破盾 %d[/color]" % (total_amount - actual))
 				EventBus.damage_dealt.emit("enemy", actual, damage_type)
-				AudioManager.play_sfx("attack_hit")
+				# 根据伤害类型播放对应音效
+				match damage_type:
+					"fire":
+						AudioManager.play_sfx("fireball")
+					"lightning":
+						AudioManager.play_sfx("lightning")
+					_:
+						AudioManager.play_sfx("slash")
 				_show_hit_effect(damage_type)
 				_show_damage_number(actual, "enemy", damage_type)
 				# 火球术使用后永久+2伤害（下次拿到该牌伤害更高）
@@ -1480,7 +1487,7 @@ func _execute_enemy_intent() -> void:
 			if player_block > 0 and actual == 0:
 				_log("[color=blue]护盾吸收了全部伤害[/color]")
 			EventBus.damage_dealt.emit("player", actual, "normal")
-			AudioManager.play_sfx("enemy_attack")
+			AudioManager.play_sfx("hit")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
 		"DEFEND":
@@ -1502,7 +1509,7 @@ func _execute_enemy_intent() -> void:
 			player_block = max(0, player_block - total_cast)
 			player_hp_battle -= actual
 			_log("%s 施法造成 [color=purple]%d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
-			AudioManager.play_sfx("enemy_attack")
+			AudioManager.play_sfx("hit")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
 		"UNKNOWN":

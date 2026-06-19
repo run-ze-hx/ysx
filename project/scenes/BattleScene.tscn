@@ -184,7 +184,7 @@ anchors_preset = -1
 anchor_left = 0.18
 anchor_top = 0.03
 anchor_right = 0.82
-anchor_bottom = 0.90
+anchor_bottom = 1.0
 alignment = 1
 
 [node name="EndTurnButton" type="Button" parent="CardArea" unique_id=475369233]
