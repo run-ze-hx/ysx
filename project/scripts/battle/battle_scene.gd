@@ -80,8 +80,9 @@ var current_battle_node_type: String = ""
 # -- 卡牌UI节点缓存 --
 var card_ui_nodes: Array[Control] = []
 
-# -- 卡牌悬停基准Y --
-var _card_base_y: Dictionary = {}
+# -- 卡牌悬停：固定常量，避免反复累积升高bug --
+const CARD_HOVER_UP_PX: float = 30.0   # 悬停时上浮30px
+var card_rest_y: float = 0.0           # 所有卡牌的共同基准Y（SIZE_SHRINK_CENTER下一致）
 
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
@@ -196,10 +197,20 @@ func _create_dynamic_ui() -> void:
 	call_deferred("_position_dynamic_ui")
 
 
-## 根据角色精灵位置动态定位HP条+状态栏（贴图中心正下方）
+## 根据角色精灵位置动态定位HP条+状态栏+精灵位置（贴图中心正下方）
+## 精灵放在屏幕2/3高度处，HP条在精灵贴图中心下方
 func _position_dynamic_ui() -> void:
 	if not player_hp_bar or not enemy_hp_bar:
 		return
+
+	# === 精灵定位：放在屏幕高度的2/3处 ===
+	var screen_h: float = get_viewport_rect().size.y
+	var target_sprite_y: float = screen_h * 2.0 / 3.0  # 2/3屏幕高度
+	# PlayerSprite和EnemySprite的position是相对其section的
+	# section.global_position.y = battle_area.global_position.y（section从BattleArea顶部开始）
+	var ba_global_y: float = battle_area.get_global_rect().position.y
+	player_sprite.position.y = target_sprite_y - ba_global_y
+	enemy_sprite.position.y = target_sprite_y - ba_global_y
 
 	# 使用精灵的全局位置（AnimatedSprite2D的position就是纹理中心点）
 	var p_center: Vector2 = player_sprite.global_position
@@ -257,6 +268,9 @@ func _position_dynamic_ui() -> void:
 		e_center.x - 50,
 		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
+
+	# === 计算卡牌基准Y（SIZE_SHRINK_CENTER下所有卡牌Y一致）===
+	card_rest_y = max(0.0, (hand_container.size.y - CARD_H) * 0.5)
 
 
 func _ready() -> void:
@@ -741,8 +755,6 @@ func start_battle(enemy: String) -> void:
 	end_turn_btn.disabled = false
 	_assault_interrupted = false
 
-	_card_base_y.clear()
-
 	battle_log.clear()
 	_log("[color=yellow]战斗开始！面对 %s[/color]" % enemy_data.get("name", "未知敌人"))
 
@@ -947,35 +959,33 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_ui_nodes.append(card_root)
 
 
-## -- 卡牌悬停动画（斗地主风格：浮起+放大+置顶） --
+## -- 卡牌悬停动画（斗地主风格：固定上浮30px+放大+置顶，绝不累积升高） --
 
 
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	# 只在还没有记录时保存基准Y（避免hover中再次触发时保存已偏移的Y）
-	if not _card_base_y.has(card):
-		_card_base_y[card] = card.position.y
+	# 固定目标Y = 基准Y - 上浮量，绝不用card.position.y做偏移（避免累积bug）
+	var hover_y: float = card_rest_y - CARD_HOVER_UP_PX
 	# 悬停时z_index拉到最高，盖住所有其他卡牌
 	card.z_index = 100
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(card, "scale", Vector2(1.08, 1.08), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", card.position.y - 25, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", hover_y, 0.12).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 
 func _on_card_hover_exit(card: Control) -> void:
 	if not is_instance_valid(card):
-		_card_base_y.erase(card)
 		return
-	var base_y: float = _card_base_y.get(card, card.position.y + 25)
-	_card_base_y.erase(card)
+	# 固定还原Y = 基准Y（SIZE_SHRINK_CENTER下所有卡牌Y一致）
+	var rest_y: float = card_rest_y
 	# 还原z_index到原来的叠放顺序位置
 	var idx = card_ui_nodes.find(card)
 	card.z_index = idx if idx >= 0 else 0
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", base_y, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", rest_y, 0.12).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
 
 
@@ -1015,7 +1025,6 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	else:
 		discard_pile.append(card_id)
 
-	_card_base_y.erase(card_btn)
 	card_btn.queue_free()
 	card_ui_nodes.erase(card_btn)
 
@@ -1343,7 +1352,6 @@ func _on_end_turn() -> void:
 	for card_id in hand:
 		discard_pile.append(card_id)
 	hand.clear()
-	_card_base_y.clear()
 	for card_node in card_ui_nodes:
 		card_node.queue_free()
 	card_ui_nodes.clear()

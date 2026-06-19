@@ -102,9 +102,9 @@ horizontal_alignment = 1
 
 [node name="BattleArea" type="Control" parent="." unique_id=51394002]
 layout_mode = 1
-anchor_top = 0.15
+anchor_top = 0.08
 anchor_right = 1.0
-anchor_bottom = 0.54
+anchor_bottom = 0.66
 
 [node name="PlayerSection" type="Control" parent="BattleArea" unique_id=1137644850]
 layout_mode = 1
@@ -132,7 +132,7 @@ scale = Vector2(0.5, 0.5)
 
 [node name="CardArea" type="Control" parent="." unique_id=486107731]
 layout_mode = 1
-anchor_top = 0.54
+anchor_top = 0.66
 anchor_right = 1.0
 anchor_bottom = 1.0
 
@@ -182,9 +182,9 @@ text = "弃牌堆: 0"
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.18
-anchor_top = 0.05
+anchor_top = 0.03
 anchor_right = 0.82
-anchor_bottom = 0.82
+anchor_bottom = 0.90
 alignment = 1
 
 [node name="EndTurnButton" type="Button" parent="CardArea" unique_id=475369233]
