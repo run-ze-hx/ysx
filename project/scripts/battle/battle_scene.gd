@@ -196,26 +196,22 @@ func _create_dynamic_ui() -> void:
 	call_deferred("_position_dynamic_ui")
 
 
-## 根据角色位置动态定位HP条+状态栏（角色中心正上方，同一水平线）
+## 根据角色精灵位置动态定位HP条+状态栏（贴图中心正下方）
 func _position_dynamic_ui() -> void:
 	if not player_hp_bar or not enemy_hp_bar:
 		return
 
-	# AnimatedSprite2D 定位：用 player_section / enemy_section 的中心点
-	var p_section_rect: Rect2 = player_section.get_global_rect()
-	var p_center = p_section_rect.position + p_section_rect.size * 0.5
-	var e_section_rect: Rect2 = enemy_section.get_global_rect()
-	var e_center = e_section_rect.position + e_section_rect.size * 0.5
+	# 使用精灵的全局位置（AnimatedSprite2D的position就是纹理中心点）
+	var p_center: Vector2 = player_sprite.global_position
+	var e_center: Vector2 = enemy_sprite.global_position
 
-	# 角色可视高度（估算为屏幕1/3区域高度的0.6）
-	var sprite_h: float = get_viewport_rect().size.y * MAX_SPRITE_H_RATIO * 0.6
 	var hp_bar_h: float = 16.0
-	var hp_offset_y: float = 20.0  # HP条在角色中心点下方偏移
+	var hp_offset_y: float = 40.0  # HP条在精灵贴图中心下方40px
 	var p_bar_w: float = 140.0
 
-	# ===== 血条放在角色中心点下方 =====
+	# ===== 血条放在角色贴图中心正下方 =====
 
-	# 主角HP条（中心对齐到主角中心X，放在角色中心点下方）
+	# 主角HP条（中心对齐到主角精灵中心X，放在贴图中心下方）
 	player_hp_bar.global_position = Vector2(
 		p_center.x - p_bar_w * 0.5,
 		p_center.y + hp_offset_y
@@ -235,7 +231,7 @@ func _position_dynamic_ui() -> void:
 		player_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# 敌人HP条（中心对齐到敌人中心X，放在角色中心点下方）
+	# 敌人HP条（中心对齐到敌人精灵中心X，放在贴图中心下方）
 	enemy_hp_bar.global_position = Vector2(
 		e_center.x - p_bar_w * 0.5,
 		e_center.y + hp_offset_y
@@ -706,17 +702,29 @@ func start_battle(enemy: String) -> void:
 	# 敌人立绘加载后重新定位HP条和状态栏
 	_position_dynamic_ui()
 
-	# 加载战斗背景图
+	# 加载战斗背景图（全链路：JSON→bg_path→load→texture→expand/stretch→显示）
 	var bg_path: String = enemy_data.get("bg", "")
+	print("[BattleScene] 背景路径: %s" % bg_path)
 	if bg_path != "":
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
 		if bg_tex:
 			background_rect.texture = bg_tex
-			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			background_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			print("[BattleScene] 背景加载成功! texture=%s size=%s" % [bg_tex, background_rect.size])
 		else:
-			push_warning("[BattleScene] 战斗背景加载失败: %s" % bg_path)
-			background_rect.texture = null
+			push_warning("[BattleScene] 战斗背景加载失败: %s → 尝试PNG备用路径" % bg_path)
+			# JPG失败时尝试PNG备用路径
+			var png_path: String = bg_path.replace(".jpg", ".png")
+			bg_tex = load(png_path) as Texture2D
+			if bg_tex:
+				background_rect.texture = bg_tex
+				background_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				print("[BattleScene] PNG备用背景加载成功!")
+			else:
+				push_warning("[BattleScene] PNG备用也失败: %s" % png_path)
+				background_rect.texture = null
 
 	# 初始化牌堆
 	draw_pile = RNGService.shuffle_array(GameState.deck.duplicate())
@@ -820,7 +828,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
 	card_root.z_index = card_ui_nodes.size()
-	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
+	card_root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	# 3D立体阴影（偏移右下，营造叠放深度）
 	var card_shadow = Panel.new()

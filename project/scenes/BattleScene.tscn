@@ -88,6 +88,8 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
+expand_mode = 2
+stretch_mode = 6
 
 [node name="TurnLabel" type="Label" parent="." unique_id=1858544571]
 layout_mode = 1
@@ -100,9 +102,9 @@ horizontal_alignment = 1
 
 [node name="BattleArea" type="Control" parent="." unique_id=51394002]
 layout_mode = 1
-anchor_top = 0.172
+anchor_top = 0.15
 anchor_right = 1.0
-anchor_bottom = 0.592
+anchor_bottom = 0.54
 
 [node name="PlayerSection" type="Control" parent="BattleArea" unique_id=1137644850]
 layout_mode = 1
@@ -130,7 +132,7 @@ scale = Vector2(0.5, 0.5)
 
 [node name="CardArea" type="Control" parent="." unique_id=486107731]
 layout_mode = 1
-anchor_top = 0.592
+anchor_top = 0.54
 anchor_right = 1.0
 anchor_bottom = 1.0
 
@@ -180,9 +182,9 @@ text = "弃牌堆: 0"
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.18
-anchor_top = 0.02
+anchor_top = 0.05
 anchor_right = 0.82
-anchor_bottom = 0.95
+anchor_bottom = 0.82
 alignment = 1
 
 [node name="EndTurnButton" type="Button" parent="CardArea" unique_id=475369233]
