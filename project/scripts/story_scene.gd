@@ -331,20 +331,20 @@ func _execute_event_effect(eff: Dictionary) -> void:
 			if id.begins_with("technique_"):
 				id = id.replace("technique_", "")
 				type = "technique"
-			match type:
-				"card":
-					GameState.add_card_to_deck(id)
+		match type:
+			"card":
+				GameState.add_card_to_deck(id)
 			"relic":
 				# 存入owned_relics，可在法宝界面装备
 				var owned: Array = GameState.variables.get("owned_relics", [])
 				if id not in owned:
 					owned.append(id)
 				GameState.variables["owned_relics"] = owned
-				"elixir":
-					GameState.add_elixir(id)
-				"technique":
-					# 功法已经通过new_game初始化，这里不重复添加
-					pass
+			"elixir":
+				GameState.add_elixir(id)
+			"technique":
+				# 功法已经通过new_game初始化，这里不重复添加
+				pass
 		"add_hp":
 			GameState.hp = min(GameState.max_hp, GameState.hp + eff.get("amount", 0))
 		"add_lingqi":

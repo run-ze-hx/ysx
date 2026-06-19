@@ -1,2 +1,5 @@
 res://scripts/boot_screen.gd
 res://scripts/battle/battle_scene.gd
+res://scripts/reward_scene.gd
+res://scripts/story_scene.gd
+res://scripts/world_map.gd
