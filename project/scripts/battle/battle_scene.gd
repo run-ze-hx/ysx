@@ -1611,36 +1611,16 @@ func _on_battle_defeat() -> void:
 	EventBus.battle_ended.emit(false, enemy_id)
 	AudioManager.play_sfx("defeat")
 
-	var is_boss = enemy_data.get("tags", []).has("boss")
-	var escape_rate = GameState.get_escape_rate(is_boss)
-
+	# 取消逃跑机制：战斗失败直接死亡
 	result_title.text = "☠ 战斗失败！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
 
-	var details = "逃走成功率: %.0f%%\n\n" % (escape_rate * 100)
-
-	if RNGService.chance(escape_rate):
-		details += "逃走成功！\n"
-		player_hp_battle = max(1, int(player_max_hp_battle * 0.3))
-		GameState.hp = player_hp_battle
-		details += "HP恢复至 %d\n" % player_hp_battle
-
-		if is_boss:
-			details += "降回上一境界"
-		else:
-			GameState.debuffs.append({"id": "qing_shang", "stacks": 1})
-			SaveService.save_game()
-			details += "获得[轻伤] debuff"
-
-		result_details.text = details
-		result_panel.visible = true
-	else:
-		details += "逃走失败...\n\n[color=red]彻底陨落！此生至此。[/color]"
-		result_details.text = details
-		GameState.is_dead = true
-		SaveService.delete_save()
-		continue_btn.text = "重新开始"
-		result_panel.visible = true
+	var details = "[color=red]彻底陨落！此生至此。[/color]\n\n道阻且长，重头再来。"
+	result_details.text = details
+	GameState.is_dead = true
+	SaveService.delete_save()
+	continue_btn.text = "重新开始"
+	result_panel.visible = true
 
 
 func _on_continue() -> void:
