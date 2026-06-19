@@ -1057,7 +1057,6 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 
 	_log("打出 [color=white]%s[/color] (-%d真元)" % [card_data.get("name", ""), cost])
 	EventBus.card_played.emit(card_id)
-	AudioManager.play_sfx("card_play")
 
 	hand.erase(card_id)
 
@@ -1585,6 +1584,19 @@ func _on_battle_victory() -> void:
 	GameState.total_battles += 1
 	GameState.lingqi += lingqi_gained
 
+	# 经验奖励：按敌人类型
+	var enemy_tags: Array = enemy_data.get("tags", [])
+	var exp_gained: int = 5
+	if enemy_tags.has("boss"):
+		exp_gained = 50
+	elif enemy_tags.has("elite"):
+		exp_gained = 15
+	var levels_gained: int = GameState.add_exp(exp_gained)
+	# 升级后同步战斗内最大生命与当前生命
+	if levels_gained > 0:
+		player_max_hp_battle = GameState.max_hp
+		player_hp_battle = min(player_max_hp_battle, player_hp_battle + 5 * levels_gained)
+
 	var heal_amount = min(5, player_max_hp_battle - player_hp_battle)
 	player_hp_battle += heal_amount
 	GameState.hp = player_hp_battle
@@ -1596,7 +1608,7 @@ func _on_battle_victory() -> void:
 
 	result_title.text = "⚔ 战斗胜利！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
-	var details = "获得灵气: +%d\n恢复HP: +%d\n" % [lingqi_gained, heal_amount]
+	var details = "获得灵气: +%d\n经验值: +%d%s\n恢复HP: +%d\n" % [lingqi_gained, exp_gained, (" [color=gold]★ 升级 Lv.%d！[/color]" % GameState.player_level if levels_gained > 0 else ""), heal_amount]
 
 	var dropped_cards: Array = drops_data.get("cards", [])
 	var dropped_relics: Array = drops_data.get("relics", [])

@@ -20,6 +20,8 @@ signal node_visited(node_id: String)
 signal realm_layer_changed(new_layer: int)
 signal lingqi_gained(amount: int)
 signal hp_changed(new_hp: int, max_hp: int)
+signal player_exp_gained(amount: int, total_exp: int, level: int)
+signal player_leveled_up(new_level: int, max_hp_bonus: int)
 
 # -- 修炼 --
 signal technique_level_up(tech_id: String, new_level: int)

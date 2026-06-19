@@ -20,6 +20,10 @@ var realm_id: String = "qi_1"
 var realm_layer: int = 1
 var total_battles: int = 0
 
+# -- 等级与经验 --
+var player_level: int = 1
+var player_exp: int = 0
+
 # -- 属性 --
 var hp: int = 30
 var max_hp: int = 30
@@ -60,6 +64,8 @@ func new_game(new_seed: int = -1) -> void:
 	seed_value = new_seed
 	realm_id = "qi_1"
 	realm_layer = 1
+	player_level = 1
+	player_exp = 0
 	hp = 30
 	max_hp = 30
 	lingqi = 0
@@ -96,6 +102,8 @@ func reset() -> void:
 	seed_value = 0
 	realm_id = ""
 	realm_layer = 1
+	player_level = 1
+	player_exp = 0
 	total_battles = 0
 	hp = 30
 	max_hp = 30
@@ -116,6 +124,28 @@ func reset() -> void:
 	map_position = ""
 	is_dead = false
 	print("[GameState] 状态已重置")
+
+
+## 升到下一级所需的经验值（基础10，每级+5）
+func exp_to_next_level() -> int:
+	return 10 + (player_level - 1) * 5
+
+## 增加经验值，自动处理升级；返回本次触发升级的次数（0 表示未升级）
+func add_exp(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	player_exp += amount
+	EventBus.player_exp_gained.emit(amount, player_exp, player_level)
+	var levels_gained: int = 0
+	while player_exp >= exp_to_next_level():
+		player_exp -= exp_to_next_level()
+		player_level += 1
+		max_hp += 5
+		hp += 5
+		levels_gained += 1
+		EventBus.player_leveled_up.emit(player_level, 5)
+		print("[GameState] 升级！Lv.%d  max_hp=%d  hp=%d" % [player_level, max_hp, hp])
+	return levels_gained
 
 
 ## 获取当前真元（基础3 + 法宝加成 + debuff扣减）
@@ -237,6 +267,8 @@ func serialize() -> Dictionary:
 		"realm_id": realm_id,
 		"realm_layer": realm_layer,
 		"total_battles": total_battles,
+		"player_level": player_level,
+		"player_exp": player_exp,
 		"hp": hp,
 		"max_hp": max_hp,
 		"lingqi": lingqi,
@@ -263,6 +295,8 @@ func deserialize(data: Dictionary) -> void:
 	realm_id = data.get("realm_id", "qi_1")
 	realm_layer = data.get("realm_layer", 1)
 	total_battles = data.get("total_battles", 0)
+	player_level = data.get("player_level", 1)
+	player_exp = data.get("player_exp", 0)
 	hp = data.get("hp", 30)
 	max_hp = data.get("max_hp", 30)
 	lingqi = data.get("lingqi", 0)

@@ -11,6 +11,7 @@ extends Control
 @onready var lines_layer: Control = $MapArea/LinesLayer
 @onready var node_container: Control = $MapArea/NodeContainer
 @onready var detail_panel: Panel = $NodeDetailPanel
+@onready var detail_title: Label = $NodeDetailPanel/NodeDetailTitle
 @onready var detail_label: Label = $NodeDetailPanel/NodeDetailLabel
 @onready var enter_btn: Button = $NodeDetailPanel/EnterBtn
 @onready var backpack_panel: Panel = $BackpackPanel
@@ -95,8 +96,11 @@ func _setup_ui() -> void:
 	relic_btn.add_theme_font_size_override("font_size", 18)
 	relic_btn.text = "🔮 法宝"
 	# 背包面板
-	detail_label.add_theme_font_size_override("font_size", 14)
+	detail_label.add_theme_font_size_override("font_size", 15)
 	detail_label.add_theme_color_override("font_color", PARCHMENT_INK)
+	detail_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	detail_title.add_theme_font_size_override("font_size", 22)
+	detail_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1))
 	backpack_content.add_theme_font_size_override("font_size", 14)
 	backpack_content.add_theme_color_override("font_color", PARCHMENT_INK)
 	UITheme.style_as_secondary(backpack_close_btn)
@@ -110,8 +114,44 @@ func _setup_ui() -> void:
 	_style_parchment_panel(detail_panel)
 	_style_parchment_panel(backpack_panel)
 	_style_parchment_panel(shop_panel)
-	_style_parchment_panel(relic_equip_panel)
+	_style_glass_panel(relic_equip_panel)
+	_apply_node_detail_glass_style()
 	_update_info_panel()
+
+
+## 给节点详情面板应用玻璃质感（覆盖 _style_parchment_panel 的设置）
+func _apply_node_detail_glass_style() -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.05, 0.15, 0.88)
+	style.border_color = Color(0.78, 0.66, 0.43, 0.95)
+	style.border_width_left = 2
+	style.border_width_right = 2
+	style.border_width_top = 2
+	style.border_width_bottom = 2
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	# 覆盖 _style_parchment_panel 的浅色样式
+	detail_panel.add_theme_stylebox_override("panel", style)
+	# 详情文字颜色改为暖白（在深色玻璃上更易读）
+	detail_label.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
+	# "进入" 按钮改为 primary 风格（金底深字），与玻璃面板更搭
+	UITheme.style_as_primary(enter_btn)
+
+
+## 给指定面板应用半透明玻璃质感（深色基底 + 金边 + 圆角）
+func _style_glass_panel(panel: Panel) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.05, 0.15, 0.85)
+	style.border_color = Color(0.78, 0.66, 0.43, 0.9)
+	style.border_width_left = 2
+	style.border_width_right = 2
+	style.border_width_top = 2
+	style.border_width_bottom = 2
+	style.set_corner_radius_all(10)
+	panel.add_theme_stylebox_override("panel", style)
 
 
 func _style_parchment_panel(panel: Panel) -> void:
@@ -414,13 +454,26 @@ func _node_label(type: String, is_visited: bool) -> String:
 	var mark = " ✗" if is_visited else ""
 	match type:
 		"START": return "起点" + mark
-		"BATTLE": return "⚔ ?" + mark
-		"ELITE": return "💀 ?" + mark
-		"BOSS": return "⚔ Boss" + mark
-		"EVENT": return "📜 奇遇" + mark
-		"REST": return "🏔 休息" + mark
-		"SHOP": return "🏪 商人" + mark
+		"BATTLE": return "战斗" + mark
+		"ELITE": return "精英" + mark
+		"BOSS": return "Boss" + mark
+		"EVENT": return "奇遇" + mark
+		"REST": return "休息" + mark
+		"SHOP": return "商人" + mark
 	return "?" + mark
+
+
+## 节点中央显示的图标（emoji 或单字符）
+func _node_icon(type: String) -> String:
+	match type:
+		"START": return "✦"
+		"BATTLE": return "⚔"
+		"ELITE": return "☠"
+		"BOSS": return "龍"
+		"EVENT": return "卷"
+		"REST": return "宿"
+		"SHOP": return "商"
+	return "?"
 
 
 func _node_color(type: String) -> Color:
@@ -445,8 +498,9 @@ func _get_node_pos(node_data: Dictionary) -> Vector2:
 
 
 func _create_node_buttons() -> void:
-	for btn in node_buttons.values():
-		btn.queue_free()
+	for entry in node_buttons.values():
+		if entry is Dictionary and entry.has("container"):
+			entry["container"].queue_free()
 	node_buttons.clear()
 
 	for node_id in map_nodes:
@@ -455,57 +509,99 @@ func _create_node_buttons() -> void:
 		var node_type: String = str(node_data.get("type", "BATTLE"))
 		var is_visited: bool = node_data.get("visited", false)
 
-		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(120, 55)
-		btn.text = _node_label(node_type, is_visited)
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.add_theme_color_override("font_color", _node_color(node_type))
-		btn.add_theme_color_override("font_hover_color", Color.WHITE)
-		btn.add_theme_color_override("font_pressed_color", Color.WHITE)
-		# 黄皮纸风格按钮背景
-		var btn_style := StyleBoxFlat.new()
-		btn_style.bg_color = Color(0.75, 0.65, 0.50, 0.85)
-		btn_style.border_color = Color(0.45, 0.35, 0.25, 0.9)
-		btn_style.border_width_left = 2
-		btn_style.border_width_right = 2
-		btn_style.border_width_top = 2
-		btn_style.border_width_bottom = 2
-		btn_style.corner_radius_top_left = 8
-		btn_style.corner_radius_top_right = 8
-		btn_style.corner_radius_bottom_left = 8
-		btn_style.corner_radius_bottom_right = 8
-		btn.add_theme_stylebox_override("normal", btn_style)
+		# 容器：圆珠 + 下方标签，整体 100x120，居中于 pos
+		var container = Control.new()
+		container.custom_minimum_size = Vector2(100, 120)
+		container.size = Vector2(100, 120)
+		container.position = pos - Vector2(50, 60)
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-		var hover_style := StyleBoxFlat.new()
-		hover_style.bg_color = Color(0.85, 0.75, 0.60, 0.9)
-		hover_style.border_color = Color(0.55, 0.45, 0.30, 1)
-		hover_style.border_width_left = 3
-		hover_style.border_width_right = 3
-		hover_style.border_width_top = 3
-		hover_style.border_width_bottom = 3
-		hover_style.corner_radius_top_left = 8
-		hover_style.corner_radius_top_right = 8
-		hover_style.corner_radius_bottom_left = 8
-		hover_style.corner_radius_top_right = 8
-		btn.add_theme_stylebox_override("hover", hover_style)
+		# 玉石圆珠按钮（80x80，corner_radius=40 视觉为圆）
+		var orb = Button.new()
+		orb.custom_minimum_size = Vector2(80, 80)
+		orb.size = Vector2(80, 80)
+		orb.position = Vector2(10, 10)
+		orb.text = _node_icon(node_type)
+		orb.add_theme_font_size_override("font_size", 30)
+		orb.add_theme_color_override("font_color", Color(1.0, 0.95, 0.78, 1))
+		orb.add_theme_color_override("font_hover_color", Color.WHITE)
+		orb.add_theme_color_override("font_pressed_color", Color(1.0, 0.85, 0.55, 1))
+		orb.add_theme_color_override("font_disabled_color", Color(0.7, 0.65, 0.55, 0.7))
+		_apply_orb_style(orb, node_type, is_visited)
+		orb.pressed.connect(_on_node_selected.bind(node_id))
+		container.add_child(orb)
 
-		var disabled_style := StyleBoxFlat.new()
-		disabled_style.bg_color = Color(0.65, 0.58, 0.45, 0.4)
-		disabled_style.border_color = Color(0.40, 0.35, 0.30, 0.3)
-		disabled_style.border_width_left = 1
-		disabled_style.border_width_right = 1
-		disabled_style.border_width_top = 1
-		disabled_style.border_width_bottom = 1
-		disabled_style.corner_radius_top_left = 8
-		disabled_style.corner_radius_top_right = 8
-		disabled_style.corner_radius_bottom_left = 8
-		disabled_style.corner_radius_bottom_right = 8
-		btn.add_theme_stylebox_override("disabled", disabled_style)
+		# 节点类型标签
+		var type_lbl = Label.new()
+		type_lbl.text = _node_label(node_type, is_visited)
+		type_lbl.position = Vector2(0, 95)
+		type_lbl.size = Vector2(100, 22)
+		type_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		type_lbl.add_theme_font_size_override("font_size", 14)
+		type_lbl.add_theme_color_override("font_color", PARCHMENT_INK)
+		type_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		container.add_child(type_lbl)
 
-		btn.position = pos - Vector2(60, 27)
-		btn.pressed.connect(_on_node_selected.bind(node_id))
-		node_container.add_child(btn)
-		node_buttons[node_id] = btn
+		node_container.add_child(container)
+		node_buttons[node_id] = {"container": container, "orb": orb, "label": type_lbl}
+
+
+## 给玉石圆珠应用玻璃质感 StyleBox（按节点类型调色）
+func _apply_orb_style(orb: Button, node_type: String, is_visited: bool) -> void:
+	var base_color: Color = _node_color(node_type)
+	# 玻璃质感：半透明 + 金边 + 圆角=40（圆）
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.72)
+	normal.border_color = Color(0.78, 0.66, 0.43, 0.95)
+	normal.border_width_left = 2
+	normal.border_width_right = 2
+	normal.border_width_top = 2
+	normal.border_width_bottom = 2
+	normal.set_corner_radius_all(40)
+	normal.content_margin_left = 4
+	normal.content_margin_right = 4
+	normal.content_margin_top = 2
+	normal.content_margin_bottom = 2
+	orb.add_theme_stylebox_override("normal", normal)
+
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.88)
+	hover.border_color = Color(0.95, 0.85, 0.55, 1.0)
+	hover.border_width_left = 3
+	hover.border_width_right = 3
+	hover.border_width_top = 3
+	hover.border_width_bottom = 3
+	hover.set_corner_radius_all(40)
+	hover.content_margin_left = 4
+	hover.content_margin_right = 4
+	hover.content_margin_top = 2
+	hover.content_margin_bottom = 2
+	# 悬停时稍放大（通过 modulate 亮度替代 scale，避免布局抖动）
+	orb.add_theme_stylebox_override("hover", hover)
+
+	var pressed := StyleBoxFlat.new()
+	pressed.bg_color = Color(base_color.r * 0.85, base_color.g * 0.85, base_color.b * 0.85, 0.95)
+	pressed.border_color = Color(0.95, 0.85, 0.55, 1.0)
+	pressed.border_width_left = 3
+	pressed.border_width_right = 3
+	pressed.border_width_top = 3
+	pressed.border_width_bottom = 3
+	pressed.set_corner_radius_all(40)
+	pressed.content_margin_left = 4
+	pressed.content_margin_right = 4
+	pressed.content_margin_top = 2
+	pressed.content_margin_bottom = 2
+	orb.add_theme_stylebox_override("pressed", pressed)
+
+	var disabled := StyleBoxFlat.new()
+	disabled.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.30)
+	disabled.border_color = Color(0.45, 0.40, 0.30, 0.45)
+	disabled.border_width_left = 1
+	disabled.border_width_right = 1
+	disabled.border_width_top = 1
+	disabled.border_width_bottom = 1
+	disabled.set_corner_radius_all(40)
+	orb.add_theme_stylebox_override("disabled", disabled)
 
 
 func _draw_map_lines() -> void:
@@ -539,29 +635,7 @@ func _draw_map_lines() -> void:
 			"color": line_color, "width": line_width
 		})
 
-	var circles: Array = []
-	for node_id in map_nodes:
-		var node_data = map_nodes[node_id]
-		var pos = _get_node_pos(node_data)
-		var node_type: String = str(node_data.get("type", "BATTLE"))
-		var is_visited: bool = node_data.get("visited", false)
-		var is_locked: bool = node_id in GameState.locked_nodes
-		var is_available: bool = node_id in available_nodes
-
-		var state = "normal"
-		if is_visited:
-			state = "visited"
-		elif is_locked:
-			state = "locked"
-		elif is_available:
-			state = "available"
-
-		circles.append({
-			"pos": pos, "color": _node_color(node_type), "state": state
-		})
-
 	lines_layer.update_lines(segments)
-	lines_layer.update_circles(circles)
 
 
 func _update_available_nodes() -> void:
@@ -581,24 +655,29 @@ func _update_button_states() -> void:
 	_update_available_nodes()
 
 	for node_id in node_buttons:
-		var btn: Button = node_buttons[node_id]
+		var entry = node_buttons[node_id]
+		if not entry is Dictionary or not entry.has("orb"):
+			continue
+		var orb: Button = entry["orb"]
+		var type_lbl: Label = entry["label"]
 		var node_data = map_nodes[node_id]
 		var node_type: String = str(node_data.get("type", "BATTLE"))
 		var is_visited: bool = node_data.get("visited", false)
 
+		type_lbl.text = _node_label(node_type, is_visited)
+
 		if is_visited:
-			btn.text = _node_label(node_type, true)
-			btn.modulate.a = 0.35
-			btn.disabled = true
+			orb.modulate.a = 0.40
+			orb.disabled = true
 		elif node_id in GameState.locked_nodes:
-			btn.modulate.a = 0.25
-			btn.disabled = true
+			orb.modulate.a = 0.28
+			orb.disabled = true
 		elif node_id in available_nodes:
-			btn.modulate.a = 1.0
-			btn.disabled = false
+			orb.modulate.a = 1.0
+			orb.disabled = false
 		else:
-			btn.modulate.a = 0.45
-			btn.disabled = true
+			orb.modulate.a = 0.55
+			orb.disabled = true
 
 	_draw_map_lines()
 
@@ -608,28 +687,40 @@ func _on_node_selected(node_id: String) -> void:
 	detail_panel.visible = true
 
 	var node_data = map_nodes[node_id]
-	var text = ""
+	var title = ""
+	var body = ""
 	var node_type: String = str(node_data.get("type", ""))
 
 	match node_type:
 		"BATTLE":
-			text = "类型: 普通战斗\n\n敌人: ???\n\n进入战斗后才能知道对手！"
+			title = "⚔  普通战斗"
+			body = "前方似有杀气……\n\n进入战斗后才能知道对手！"
 		"ELITE":
-			text = "类型: 精英战斗\n\n敌人: ???\n\n⚠ 精英怪：血量×1.5，伤害×1.5\n胜利后可获得奖励！"
+			title = "☠  精英战斗"
+			body = "⚠ 精英怪：血量×1.5，伤害×1.5\n\n胜利后可获得丰厚奖励！"
 		"BOSS":
-			text = "类型: 瓶颈Boss\n\n冲击瓶颈的最终试炼！\n\n⚠ 此战不可退缩！"
+			title = "龍  瓶颈Boss"
+			body = "冲击瓶颈的最终试炼！\n\n⚠ 此战不可退缩！"
 		"EVENT":
-			text = "类型: 奇遇事件\n\n一段奇妙的遭遇..."
+			title = "卷  奇遇事件"
+			body = "一段奇妙的遭遇……"
 		"REST":
-			text = "类型: 休息\n\n找到一处安全之地\n恢复10HP"
+			title = "宿  休息"
+			body = "找到一处安全之地\n\n可恢复 10 HP"
 		"SHOP":
-			text = "类型: 商人\n\n可以用灵石购买法宝和功法"
+			title = "商  游方商人"
+			body = "可用灵石购买法宝与功法"
 		"START":
-			text = "起点\n\n你已经在这里了"
+			title = "✦  起点"
+			body = "你已经在这里了"
 			enter_btn.disabled = true
+		_:
+			title = "?"
+			body = ""
 
-	detail_label.text = text
-	enter_btn.text = "进入"
+	detail_title.text = title
+	detail_label.text = body
+	enter_btn.text = "进入此节点"
 	if node_type != "START":
 		enter_btn.disabled = false
 
@@ -987,7 +1078,8 @@ func _update_info_panel() -> void:
 	if not realm.is_empty():
 		realm_name = str(realm.get("name", "练气"))
 
-	realm_info.text = "❤ %d/%d\n⚡ 元: %d/回合\n💰 灵石: %d\n🔮 法宝槽: %d/%d" % [
+	realm_info.text = "✦ Lv.%d  (%d/%d)\n❤ %d/%d\n⚡ 元: %d/回合\n💰 灵石: %d\n🔮 法宝槽: %d/%d" % [
+		GameState.player_level, GameState.player_exp, GameState.exp_to_next_level(),
 		GameState.hp, GameState.max_hp,
 		GameState.get_current_mana(),
 		GameState.lingqi,

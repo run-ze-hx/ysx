@@ -3,3 +3,6 @@ res://scripts/battle/battle_scene.gd
 res://scripts/reward_scene.gd
 res://scripts/story_scene.gd
 res://scripts/world_map.gd
+res://scripts/map_drawer.gd
+res://scripts/autoload/event_bus.gd
+res://scripts/autoload/game_state.gd
