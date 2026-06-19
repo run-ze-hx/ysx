@@ -152,8 +152,5 @@ func _on_choice(effect: String) -> void:
 
 
 func _proceed() -> void:
-	# 奖励选择后，进入地图
-	var source: String = GameState.variables.get("reward_source", "start")
-	GameState.variables.erase("reward_source")
-	# 来源为elite或start都回地图
+	# 奖励选择后，回到地图
 	get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")

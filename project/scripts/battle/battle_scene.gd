@@ -356,6 +356,7 @@ func _load_player_sprite() -> void:
 	elif idle_tex:
 		# 只有idle精灵图
 		var frame_w: int = 384
+		var frame_h: int = 384
 		var cols: int = 4
 		var sf: SpriteFrames = SpriteFrames.new()
 		sf.add_animation("idle")
@@ -697,7 +698,7 @@ func start_battle(enemy: String) -> void:
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
 		if bg_tex:
 			background_rect.texture = bg_tex
-			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			background_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVER
 			background_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		else:
 			push_warning("[BattleScene] 战斗背景加载失败: %s" % bg_path)
@@ -834,7 +835,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	illus_rect.position = Vector2(6, 6)
 	illus_rect.size = Vector2(CARD_W - 12, CARD_H - 12)
 	illus_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	illus_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVER
 	var has_illus: bool = false
 	if illus_path != "":
 		var tex: Texture2D = load(illus_path) as Texture2D
@@ -1051,7 +1052,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_show_damage_number(amount, "player", "normal")
 				if player_hp_battle <= 0:
 					player_hp_battle = 0
-					_handle_player_defeat()
+					_on_battle_defeat()
 		"DAMAGE":
 			if target == "ENEMY":
 				_set_player_anim("attack")
@@ -1569,12 +1570,6 @@ func _on_continue() -> void:
 	if GameState.is_dead:
 		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
 	else:
-		# 非Boss战胜利后，增加战斗计数和灵气奖励
-		if current_battle_node_type != "BOSS":
-			GameState.total_battles += 1
-			# 敌人掉落灵气
-			var lingqi_drop: int = enemy_data.get("drops", {}).get("lingqi", 5)
-			GameState.lingqi += lingqi_drop
 		SaveService.save_game()
 		# 精英怪胜利后，进入奖励页面
 		if current_battle_node_type == "ELITE":

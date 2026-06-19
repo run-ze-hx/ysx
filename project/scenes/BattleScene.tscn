@@ -1,6 +1,70 @@
 [gd_scene format=3 uid="uid://bhfsb0ig5qibc"]
 
 [ext_resource type="Script" uid="uid://divopwk557kgu" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
+[ext_resource type="Texture2D" uid="uid://bp70d82pcdkm8" path="res://assets/art/player/主角攻击精灵图-removebg-preview.png" id="2_3mvhd"]
+[ext_resource type="Texture2D" uid="uid://bcssv1njh65wg" path="res://assets/art/player/player_idle.png" id="3_3mvhd"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_28s16"]
+atlas = ExtResource("2_3mvhd")
+region = Rect2(0, 166, 166, 166)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ftvu5"]
+atlas = ExtResource("2_3mvhd")
+region = Rect2(166, 166, 166, 166)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0yex5"]
+atlas = ExtResource("2_3mvhd")
+region = Rect2(0, 332, 166, 166)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bsu3s"]
+atlas = ExtResource("2_3mvhd")
+region = Rect2(166, 332, 166, 166)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sdfhe"]
+atlas = ExtResource("2_3mvhd")
+region = Rect2(332, 332, 166, 166)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hrc4b"]
+atlas = ExtResource("3_3mvhd")
+region = Rect2(138, 0, 135, 306)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sgm0l"]
+atlas = ExtResource("3_3mvhd")
+region = Rect2(138, 306, 135, 306)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_a4ns4"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_28s16")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ftvu5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0yex5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bsu3s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sdfhe")
+}],
+"loop": true,
+"name": &"attack",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hrc4b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sgm0l")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 2.0
+}]
 
 [node name="BattleScene" type="Control" unique_id=1700263154]
 layout_mode = 3
@@ -43,6 +107,9 @@ anchor_bottom = 1.0
 [node name="PlayerSprite" type="AnimatedSprite2D" parent="BattleArea/PlayerSection" unique_id=1254603896]
 position = Vector2(240, 100)
 scale = Vector2(0.8, 0.8)
+sprite_frames = SubResource("SpriteFrames_a4ns4")
+animation = &"idle"
+frame_progress = 0.45395753
 flip_h = true
 
 [node name="EnemySection" type="Control" parent="BattleArea" unique_id=562860612]
