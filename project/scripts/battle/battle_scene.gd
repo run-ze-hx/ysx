@@ -1626,10 +1626,16 @@ func _on_battle_defeat() -> void:
 		result_details.text = details
 		GameState.is_dead = true
 		SaveService.delete_save()
+		continue_btn.text = "重新开始"
 		result_panel.visible = true
 
 
 func _on_continue() -> void:
+	# 彻底死亡 → 直接返回游戏封面重新开始
+	if GameState.is_dead:
+		GameState.reset()
+		get_tree().change_scene_to_file("res://scenes/BootScene.tscn")
+		return
 	if current_battle_node_type == "BOSS" and ContentRegistry.events.has("post_boss"):
 		var played = GameState.variables.get("played_events", [])
 		if "post_boss" not in played:
@@ -1637,21 +1643,19 @@ func _on_continue() -> void:
 			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
 			return
 
-	if GameState.is_dead:
-		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
-	else:
-		SaveService.save_game()
-		# 精英怪胜利后，进入奖励页面
-		if current_battle_node_type == "ELITE":
-			GameState.variables["reward_source"] = "elite"
-			get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
-			return
-		var story_evt = _find_progress_story_event()
-		if not story_evt.is_empty():
-			GameState.variables["force_story_event"] = story_evt
-			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-			return
-		get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
+	# 正常流程：保存并进入下一个场景
+	SaveService.save_game()
+	# 精英怪胜利后，进入奖励页面
+	if current_battle_node_type == "ELITE":
+		GameState.variables["reward_source"] = "elite"
+		get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
+		return
+	var story_evt = _find_progress_story_event()
+	if not story_evt.is_empty():
+		GameState.variables["force_story_event"] = story_evt
+		get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
+		return
+	get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 
 
 func _find_progress_story_event() -> String:
