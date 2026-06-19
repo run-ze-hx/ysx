@@ -334,9 +334,12 @@ func _execute_event_effect(eff: Dictionary) -> void:
 			match type:
 				"card":
 					GameState.add_card_to_deck(id)
-				"relic":
-					if GameState.relics_equipped.size() < 3:
-						GameState.relics_equipped.append(id)
+			"relic":
+				# 存入owned_relics，可在法宝界面装备
+				var owned: Array = GameState.variables.get("owned_relics", [])
+				if id not in owned:
+					owned.append(id)
+				GameState.variables["owned_relics"] = owned
 				"elixir":
 					GameState.add_elixir(id)
 				"technique":

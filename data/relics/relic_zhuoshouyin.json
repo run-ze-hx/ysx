@@ -1,12 +1,18 @@
 {
   "id": "relic_zhuoshouyin",
   "name": "灼手印记",
-  "tags": ["rare", "relic"],
+  "tags": [
+    "rare",
+    "relic"
+  ],
   "type": "PASSIVE",
   "description": "灼烧效果每回合伤害+2",
   "passive_effects": [
-    {"kind": "BURN_DAMAGE_BONUS", "amount": 2}
+    {
+      "kind": "BURN_DAMAGE_BONUS",
+      "amount": 2
+    }
   ],
   "shop_price": 150,
-  "illustration": "res://assets/art/relic/relic_zhuoshouyin.png"
+  "illustration": "res://assets/art/relic/relic_zhuoshouyin.jpg"
 }

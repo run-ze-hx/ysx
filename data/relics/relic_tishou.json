@@ -1,12 +1,18 @@
 {
   "id": "relic_tishou",
   "name": "铁守护符",
-  "tags": ["common", "relic"],
+  "tags": [
+    "common",
+    "relic"
+  ],
   "type": "PASSIVE",
   "description": "提升10点最大生命值",
   "passive_effects": [
-    {"kind": "ADD_MAX_HP", "amount": 10}
+    {
+      "kind": "ADD_MAX_HP",
+      "amount": 10
+    }
   ],
   "shop_price": 80,
-  "illustration": "res://assets/art/relic/relic_tishou.png"
+  "illustration": "res://assets/art/relic/relic_tishou.jpg"
 }

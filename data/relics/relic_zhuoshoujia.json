@@ -1,12 +1,18 @@
 {
   "id": "relic_zhuoshoujia",
   "name": "灼烧甲",
-  "tags": ["uncommon", "relic"],
+  "tags": [
+    "uncommon",
+    "relic"
+  ],
   "type": "PASSIVE",
   "description": "灼烧效果持续时间+2回合",
   "passive_effects": [
-    {"kind": "BURN_DURATION_BONUS", "amount": 2}
+    {
+      "kind": "BURN_DURATION_BONUS",
+      "amount": 2
+    }
   ],
   "shop_price": 100,
-  "illustration": "res://assets/art/relic/relic_zhuoshoujia.png"
+  "illustration": "res://assets/art/relic/relic_zhuoshoujia.jpg"
 }

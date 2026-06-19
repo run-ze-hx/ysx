@@ -84,8 +84,9 @@ var card_ui_nodes: Array[Control] = []
 const CARD_HOVER_UP_PX: float = 20.0   # 悬停时上浮20px
 var card_rest_y: float = 0.0           # 所有卡牌的共同基准Y（SIZE_SHRINK_CENTER下一致）
 
-# -- 凝神：下回合额外真元（临时存储，回合开始时发放） --
+# -- 凝神：下回合额外真元+额外抽牌（临时存储，回合开始时发放） --
 var pending_next_turn_mana: int = 0
+var pending_next_turn_draw: int = 0
 
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
@@ -780,11 +781,16 @@ func _start_player_turn() -> void:
 	battle_turn += 1
 	is_player_turn = true
 	current_mana = max_mana
-	# 凝神效果：发放上回合积累的额外真元
+	# 凝神效果：发放上回合积累的额外真元+额外抽牌
 	if pending_next_turn_mana > 0:
 		current_mana += pending_next_turn_mana
 		_log("  [color=cyan]凝神生效：+%d 真元[/color]" % pending_next_turn_mana)
 		pending_next_turn_mana = 0
+	if pending_next_turn_draw > 0:
+		for _i in range(pending_next_turn_draw):
+			_draw_card()
+		_log("  [color=cyan]凝神生效：额外抽 %d 张牌[/color]" % pending_next_turn_draw)
+		pending_next_turn_draw = 0
 	player_block = 0
 	first_hit_reduced = false
 	_assault_interrupted = false
@@ -1113,7 +1119,11 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				var fireball_permanent_bonus: int = 0
 				if card_id == "fireball":
 					fireball_permanent_bonus = GameState.variables.get("fireball_usage_bonus", 0)
-				var total_amount: int = amount + bonus + fireball_permanent_bonus
+				# 闪电功法伤害加成
+				var lightning_bonus: int = 0
+				if damage_type == "lightning":
+					lightning_bonus = GameState.variables.get("lightning_damage_bonus", 0)
+				var total_amount: int = amount + bonus + fireball_permanent_bonus + lightning_bonus
 				var actual: int = max(0, total_amount - enemy_block)
 				enemy_block = max(0, enemy_block - total_amount)
 				enemy_hp -= actual
@@ -1157,10 +1167,11 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				current_mana += amount
 				_log("  [color=cyan]+%d 真元[/color]" % amount)
 		"ADD_MANA_NEXT_TURN":
-			# 凝神：下回合开始时发放额外真元
+			# 凝神：下回合开始时发放额外真元+额外抽2张牌
 			if target == "SELF":
 				pending_next_turn_mana += amount
-				_log("  [color=cyan]下回合获得 +%d 真元[/color]" % amount)
+				pending_next_turn_draw += 2
+				_log("  [color=cyan]下回合获得 +%d 真元，额外抽 2 张牌[/color]" % amount)
 		"BREAK_BUFF":
 			var buff_list: Array[String] = ["strength"]
 			var removed_count: int = 0
@@ -1405,6 +1416,19 @@ func _on_end_turn() -> void:
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
 
+	# 敌人每回合增强：普通怪HP+30伤害防御×1.25，精英怪HP+45伤害防御×1.5
+	var is_elite: bool = enemy_data.get("tags", []).has("elite")
+	var is_boss: bool = enemy_data.get("tags", []).has("boss")
+	if not is_boss:
+		var hp_inc: int = 45 if is_elite else 30
+		var mult: float = 1.5 if is_elite else 1.25
+		enemy_max_hp += hp_inc
+		enemy_hp += hp_inc
+		# 缩放所有意图的伤害和防御
+		for intent in enemy_intents:
+			intent["amount"] = int(intent.get("amount", 0) * mult)
+		_log("  [color=red]敌人增强！HP+%d，伤害/防御×%.2f[/color]" % [hp_inc, mult])
+
 	_process_enemy_statuses_start()
 	enemy_block = 0
 
@@ -1586,11 +1610,12 @@ func _on_battle_victory() -> void:
 			GameState.add_card_to_deck(card_id_str)
 		for relic_drop in dropped_relics:
 			if relic_drop is String:
-				if GameState.relics_equipped.size() < 3:
-					details += "获得法宝: %s\n" % ContentRegistry.get_relic(relic_drop).get("name", relic_drop)
-					GameState.relics_equipped.append(relic_drop)
-				else:
-					details += "获得法宝: %s (装备已满)\n" % ContentRegistry.get_relic(relic_drop).get("name", relic_drop)
+				details += "获得法宝: %s\n" % ContentRegistry.get_relic(relic_drop).get("name", relic_drop)
+				# 存入owned_relics，可在地图法宝界面装备
+				var owned: Array = GameState.variables.get("owned_relics", [])
+				if relic_drop not in owned:
+					owned.append(relic_drop)
+				GameState.variables["owned_relics"] = owned
 		for elixir_drop in dropped_elixirs:
 			if elixir_drop is String:
 				GameState.add_elixir(elixir_drop)

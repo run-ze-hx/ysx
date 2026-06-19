@@ -7,6 +7,7 @@ extends Control
 @onready var info_panel: Panel = $InfoPanel
 @onready var realm_info: Label = $InfoPanel/RealmInfo
 @onready var backpack_btn: Button = $BackpackBtn
+@onready var relic_btn: Button = $RelicBtn
 @onready var lines_layer: Control = $MapArea/LinesLayer
 @onready var node_container: Control = $MapArea/NodeContainer
 @onready var detail_panel: Panel = $NodeDetailPanel
@@ -20,6 +21,10 @@ extends Control
 @onready var shop_label: Label = $ShopPanel/ShopLabel
 @onready var shop_items_container: VBoxContainer = $ShopPanel/ShopItemsContainer
 @onready var shop_close_btn: Button = $ShopPanel/ShopCloseBtn
+@onready var relic_equip_panel: Panel = $RelicEquipPanel
+@onready var relic_equip_label: Label = $RelicEquipPanel/RelicEquipLabel
+@onready var relic_equip_content: VBoxContainer = $RelicEquipPanel/RelicEquipContent
+@onready var relic_equip_close_btn: Button = $RelicEquipPanel/RelicEquipCloseBtn
 
 # -- 地图数据 --
 var map_nodes: Dictionary = {}  # id -> node_data
@@ -85,6 +90,10 @@ func _setup_ui() -> void:
 	UITheme.style_as_secondary(backpack_btn)
 	backpack_btn.add_theme_font_size_override("font_size", 18)
 	backpack_btn.text = "🎒 背包"
+	# 法宝按钮
+	UITheme.style_as_secondary(relic_btn)
+	relic_btn.add_theme_font_size_override("font_size", 18)
+	relic_btn.text = "🔮 法宝"
 	# 背包面板
 	detail_label.add_theme_font_size_override("font_size", 14)
 	detail_label.add_theme_color_override("font_color", PARCHMENT_INK)
@@ -101,6 +110,7 @@ func _setup_ui() -> void:
 	_style_parchment_panel(detail_panel)
 	_style_parchment_panel(backpack_panel)
 	_style_parchment_panel(shop_panel)
+	_style_parchment_panel(relic_equip_panel)
 	_update_info_panel()
 
 
@@ -124,6 +134,8 @@ func _connect_signals() -> void:
 	backpack_btn.pressed.connect(_on_backpack)
 	backpack_close_btn.pressed.connect(_on_backpack_close)
 	shop_close_btn.pressed.connect(_on_shop_close)
+	relic_btn.pressed.connect(_on_relic_equip)
+	relic_equip_close_btn.pressed.connect(_on_relic_equip_close)
 
 
 ## 安全地从数组中随机选取
@@ -947,19 +959,12 @@ func _on_buy_item(item: Dictionary) -> void:
 	match item.get("type", ""):
 		"relic":
 			var relic_id: String = str(item.get("id", ""))
-			if GameState.relics_equipped.size() < GameState.relic_slots:
-				GameState.relics_equipped.append(relic_id)
-				# 应用法宝效果：ADD_MAX_HP类立即生效
-				var relic = ContentRegistry.get_relic(relic_id)
-				for eff in relic.get("passive_effects", []):
-					if eff.get("kind") == "ADD_MAX_HP":
-						GameState.max_hp += eff.get("amount", 0)
-						GameState.hp += eff.get("amount", 0)
-				_log_event("购买法宝: %s" % str(item.get("name", "")))
-			else:
-				_log_event("法宝槽位已满（当前最多%d个）" % GameState.relic_slots)
-				GameState.lingqi += price  # 退还
-				return
+			# 购买后存入owned_relics，可在法宝界面装备
+			var owned: Array = GameState.variables.get("owned_relics", [])
+			if relic_id not in owned:
+				owned.append(relic_id)
+			GameState.variables["owned_relics"] = owned
+			_log_event("购买法宝: %s（请在法宝界面装备）" % str(item.get("name", "")))
 		"card":
 			var card_id: String = str(item.get("id", ""))
 			GameState.add_card_to_deck(card_id)
@@ -988,6 +993,201 @@ func _update_info_panel() -> void:
 		GameState.lingqi,
 		GameState.relics_equipped.size(), GameState.relic_slots
 	]
+
+
+# --- 法宝装备/卸下 ---
+func _on_relic_equip() -> void:
+	relic_equip_panel.visible = true
+	_refresh_relic_equip_content()
+
+
+func _on_relic_equip_close() -> void:
+	relic_equip_panel.visible = false
+
+
+func _refresh_relic_equip_content() -> void:
+	for child in relic_equip_content.get_children():
+		child.queue_free()
+
+	relic_equip_label.text = "法宝装备 (槽位: %d/%d)" % [GameState.relics_equipped.size(), GameState.relic_slots]
+
+	# 显示已装备的法宝（可卸下）
+	if not GameState.relics_equipped.is_empty():
+		var equipped_label = Label.new()
+		equipped_label.text = "── 已装备 ──"
+		equipped_label.add_theme_font_size_override("font_size", 16)
+		equipped_label.add_theme_color_override("font_color", Color(0.5, 0.35, 0.15))
+		relic_equip_content.add_child(equipped_label)
+
+		for relic_id in GameState.relics_equipped:
+			var relic = ContentRegistry.get_relic(str(relic_id))
+			if relic.is_empty():
+				continue
+			var row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+
+			# 法宝图标（圆角）
+			var icon_rect = TextureRect.new()
+			icon_rect.custom_minimum_size = Vector2(64, 64)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			var tex_path: String = relic.get("illustration", "")
+			if tex_path != "":
+				# 尝试jpg和png
+				var tex = load(tex_path) as Texture2D
+				if tex == null:
+					tex = load(tex_path.replace(".png", ".jpg")) as Texture2D
+				if tex:
+					icon_rect.texture = tex
+			# 圆角遮罩用StyleBox
+			var icon_bg = Panel.new()
+			icon_bg.custom_minimum_size = Vector2(68, 68)
+			var icon_style = StyleBoxFlat.new()
+			icon_style.bg_color = Color(0.15, 0.12, 0.2, 0.8)
+			icon_style.set_corner_radius_all(10)
+			icon_style.set_border_width_all(1)
+			icon_style.border_color = Color(0.78, 0.66, 0.43, 0.6)
+			icon_bg.add_theme_stylebox_override("panel", icon_style)
+			icon_bg.add_child(icon_rect)
+			icon_rect.position = Vector2(2, 2)
+			icon_rect.size = Vector2(64, 64)
+			icon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(icon_bg)
+
+			# 法宝名称+描述
+			var info = VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info.add_theme_constant_override("separation", 2)
+			var name_lbl = Label.new()
+			name_lbl.text = relic.get("name", "?")
+			name_lbl.add_theme_font_size_override("font_size", 16)
+			name_lbl.add_theme_color_override("font_color", PARCHMENT_INK)
+			info.add_child(name_lbl)
+			var desc_lbl = Label.new()
+			desc_lbl.text = relic.get("description", "")
+			desc_lbl.add_theme_font_size_override("font_size", 13)
+			desc_lbl.add_theme_color_override("font_color", Color(0.6, 0.5, 0.4))
+			info.add_child(desc_lbl)
+			row.add_child(info)
+
+			# 卸下按钮
+			var unequip_btn = Button.new()
+			unequip_btn.text = "卸下"
+			unequip_btn.custom_minimum_size = Vector2(80, 40)
+			UITheme.style_as_small(unequip_btn)
+			unequip_btn.pressed.connect(_on_relic_unequip.bind(str(relic_id)))
+			row.add_child(unequip_btn)
+
+			relic_equip_content.add_child(row)
+
+	# 显示可装备的法宝（从背包中未装备的）
+	var all_relics: Array = GameState.variables.get("owned_relics", [])
+	var unequipped: Array = []
+	for rid in all_relics:
+		if str(rid) not in GameState.relics_equipped:
+			unequipped.append(rid)
+
+	if not unequipped.is_empty():
+		var avail_label = Label.new()
+		avail_label.text = "── 可装备 ──"
+		avail_label.add_theme_font_size_override("font_size", 16)
+		avail_label.add_theme_color_override("font_color", Color(0.5, 0.35, 0.15))
+		relic_equip_content.add_child(avail_label)
+
+		for relic_id in unequipped:
+			var relic = ContentRegistry.get_relic(str(relic_id))
+			if relic.is_empty():
+				continue
+			var row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+
+			var icon_rect = TextureRect.new()
+			icon_rect.custom_minimum_size = Vector2(64, 64)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			var tex_path: String = relic.get("illustration", "")
+			if tex_path != "":
+				var tex = load(tex_path) as Texture2D
+				if tex == null:
+					tex = load(tex_path.replace(".png", ".jpg")) as Texture2D
+				if tex:
+					icon_rect.texture = tex
+			var icon_bg = Panel.new()
+			icon_bg.custom_minimum_size = Vector2(68, 68)
+			var icon_style = StyleBoxFlat.new()
+			icon_style.bg_color = Color(0.15, 0.12, 0.2, 0.8)
+			icon_style.set_corner_radius_all(10)
+			icon_style.set_border_width_all(1)
+			icon_style.border_color = Color(0.78, 0.66, 0.43, 0.6)
+			icon_bg.add_theme_stylebox_override("panel", icon_style)
+			icon_bg.add_child(icon_rect)
+			icon_rect.position = Vector2(2, 2)
+			icon_rect.size = Vector2(64, 64)
+			icon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(icon_bg)
+
+			var info = VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info.add_theme_constant_override("separation", 2)
+			var name_lbl = Label.new()
+			name_lbl.text = relic.get("name", "?")
+			name_lbl.add_theme_font_size_override("font_size", 16)
+			name_lbl.add_theme_color_override("font_color", PARCHMENT_INK)
+			info.add_child(name_lbl)
+			var desc_lbl = Label.new()
+			desc_lbl.text = relic.get("description", "")
+			desc_lbl.add_theme_font_size_override("font_size", 13)
+			desc_lbl.add_theme_color_override("font_color", Color(0.6, 0.5, 0.4))
+			info.add_child(desc_lbl)
+			row.add_child(info)
+
+			var equip_btn = Button.new()
+			equip_btn.text = "装备"
+			equip_btn.custom_minimum_size = Vector2(80, 40)
+			UITheme.style_as_primary(equip_btn)
+			var can_equip: bool = GameState.relics_equipped.size() < GameState.relic_slots
+			equip_btn.disabled = not can_equip
+			equip_btn.pressed.connect(_on_relic_equip_one.bind(str(relic_id)))
+			row.add_child(equip_btn)
+
+			relic_equip_content.add_child(row)
+
+	if GameState.relics_equipped.is_empty() and unequipped.is_empty():
+		var empty_lbl = Label.new()
+		empty_lbl.text = "暂无法宝\n\n通过战斗掉落或商店购买获取法宝"
+		empty_lbl.add_theme_font_size_override("font_size", 16)
+		empty_lbl.add_theme_color_override("font_color", Color(0.6, 0.5, 0.4))
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		relic_equip_content.add_child(empty_lbl)
+
+
+func _on_relic_equip_one(relic_id: String) -> void:
+	if GameState.relics_equipped.size() >= GameState.relic_slots:
+		return
+	# 移除旧法宝效果（ADD_MAX_HP类需要逆向）
+	GameState.relics_equipped.append(relic_id)
+	# 应用新法宝效果
+	var relic = ContentRegistry.get_relic(relic_id)
+	for eff in relic.get("passive_effects", []):
+		if eff.get("kind") == "ADD_MAX_HP":
+			GameState.max_hp += eff.get("amount", 0)
+			GameState.hp += eff.get("amount", 0)
+	SaveService.save_game()
+	_refresh_relic_equip_content()
+	_update_info_panel()
+
+
+func _on_relic_unequip(relic_id: String) -> void:
+	# 移除法宝效果（ADD_MAX_HP类需要逆向）
+	var relic = ContentRegistry.get_relic(relic_id)
+	for eff in relic.get("passive_effects", []):
+		if eff.get("kind") == "ADD_MAX_HP":
+			GameState.max_hp = max(1, GameState.max_hp - eff.get("amount", 0))
+			GameState.hp = min(GameState.hp, GameState.max_hp)
+	GameState.relics_equipped.erase(relic_id)
+	SaveService.save_game()
+	_refresh_relic_equip_content()
+	_update_info_panel()
 
 
 func _check_story_event() -> String:

@@ -41,6 +41,8 @@ func _create_choices() -> void:
 			 "effect": "fireball_damage"},
 			{"text": "🔥 增加1点灼烧伤害", "desc": "灼烧效果每回合伤害+1",
 			 "effect": "burn_damage"},
+			{"text": "⚡ 提升5点闪电功法伤害", "desc": "雷属性攻击牌伤害+5",
+			 "effect": "lightning_damage"},
 			{"text": "🔥 火焰亲和", "desc": "火属性手牌真元消耗-1（最低0），流派核心天赋",
 			 "effect": "fire_affinity"},
 			{"text": "💰 获得100灵石", "desc": "灵石+100，可用于商店购买法宝和功法",
@@ -142,6 +144,10 @@ func _on_choice(effect: String) -> void:
 			var current_bonus: int = GameState.variables.get("burn_damage_bonus", 0)
 			GameState.variables["burn_damage_bonus"] = current_bonus + 1
 			print("[RewardScene] 选择：灼烧伤害+1 → bonus=%d" % (current_bonus + 1))
+		"lightning_damage":
+			var current_bonus: int = GameState.variables.get("lightning_damage_bonus", 0)
+			GameState.variables["lightning_damage_bonus"] = current_bonus + 5
+			print("[RewardScene] 选择：闪电伤害+5 → bonus=%d" % (current_bonus + 5))
 		"fire_affinity":
 			GameState.variables["fire_affinity"] = true
 			print("[RewardScene] 选择：火焰亲和 → 火属性手牌消耗-1")

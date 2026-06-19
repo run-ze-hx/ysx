@@ -1,12 +1,19 @@
 {
   "id": "relic_lieyanzhu",
   "name": "烈焰珠",
-  "tags": ["uncommon", "relic"],
+  "tags": [
+    "uncommon",
+    "relic"
+  ],
   "type": "PASSIVE",
   "description": "火属性攻击牌的伤害+3",
   "passive_effects": [
-    {"kind": "ELEMENT_ATTACK_BONUS", "element": "fire", "amount": 3}
+    {
+      "kind": "ELEMENT_ATTACK_BONUS",
+      "element": "fire",
+      "amount": 3
+    }
   ],
   "shop_price": 120,
-  "illustration": "res://assets/art/relic/relic_lieyanzhu.png"
+  "illustration": "res://assets/art/relic/relic_lieyanzhu.jpg"
 }
