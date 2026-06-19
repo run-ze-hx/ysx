@@ -5,9 +5,10 @@
   "rarity": "COMMON",
   "element": "fire",
   "cost": 1,
-  "description": "造成6点伤害",
+  "description": "造成3点伤害+2回合灼烧(每层2血,可叠加)",
   "effects": [
-    {"kind": "DAMAGE", "amount": 6, "target": "ENEMY"}
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY"},
+    {"kind": "APPLY_STATUS", "status_id": "zhuoshao", "amount": 1, "target": "ENEMY"}
   ],
   "illustration": "res://assets/art/card/fireball.png"
 }

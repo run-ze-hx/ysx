@@ -84,6 +84,9 @@ var card_ui_nodes: Array[Control] = []
 const CARD_HOVER_UP_PX: float = 20.0   # 悬停时上浮20px
 var card_rest_y: float = 0.0           # 所有卡牌的共同基准Y（SIZE_SHRINK_CENTER下一致）
 
+# -- 凝神：下回合额外真元（临时存储，回合开始时发放） --
+var pending_next_turn_mana: int = 0
+
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
 
@@ -277,8 +280,8 @@ func _ready() -> void:
 	_connect_signals()
 	result_panel.visible = false
 
-	# 卡牌叠放效果：负间距让卡牌重叠，底端对齐
-	hand_container.add_theme_constant_override("separation", -144)
+	# 卡牌间距：卡牌宽度的3/5（正间距，不重叠）
+	hand_container.add_theme_constant_override("separation", int(CARD_W * 3.0 / 5.0))
 
 	# 动态创建HP条+状态图标栏（在BattleArea层，不跟随角色锚点）
 	_create_dynamic_ui()
@@ -771,6 +774,11 @@ func _start_player_turn() -> void:
 	battle_turn += 1
 	is_player_turn = true
 	current_mana = max_mana
+	# 凝神效果：发放上回合积累的额外真元
+	if pending_next_turn_mana > 0:
+		current_mana += pending_next_turn_mana
+		_log("  [color=cyan]凝神生效：+%d 真元[/color]" % pending_next_turn_mana)
+		pending_next_turn_mana = 0
 	player_block = 0
 	first_hit_reduced = false
 	_assault_interrupted = false
@@ -915,10 +923,17 @@ func _add_card_to_ui(card_id: String) -> void:
 	info_panel.add_theme_stylebox_override("panel", info_style)
 
 	var info_label = Label.new()
-	info_label.text = "%s %d真" % [
+	# 火球术：显示包含永久加成的最终伤害数字
+	var display_text: String = "%s %d真" % [
 		card_data.get("name", "?"),
 		_get_card_cost(card_data)
 	]
+	if card_data.get("id", "") == "fireball":
+		var fireball_bonus: int = GameState.variables.get("fireball_usage_bonus", 0)
+		var base_dmg: int = 3
+		var final_dmg: int = base_dmg + fireball_bonus
+		display_text = "火球 %d真 伤%d" % [_get_card_cost(card_data), final_dmg]
+	info_label.text = display_text
 	info_label.add_theme_font_size_override("font_size", 12)
 	info_label.add_theme_color_override("font_color", type_color)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1087,7 +1102,12 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "ENEMY":
 				_set_player_anim("attack")
 				var bonus: int = _get_attack_bonus()
-				var total_amount: int = amount + bonus
+				# 火球术：每次使用永久+2伤害（一局游戏内累积）
+				var card_id: String = source.get("id", "")
+				var fireball_permanent_bonus: int = 0
+				if card_id == "fireball":
+					fireball_permanent_bonus = GameState.variables.get("fireball_usage_bonus", 0)
+				var total_amount: int = amount + bonus + fireball_permanent_bonus
 				var actual: int = max(0, total_amount - enemy_block)
 				enemy_block = max(0, enemy_block - total_amount)
 				enemy_hp -= actual
@@ -1098,6 +1118,10 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				AudioManager.play_sfx("attack_hit")
 				_show_hit_effect(damage_type)
 				_show_damage_number(actual, "enemy", damage_type)
+				# 火球术使用后永久+2伤害（下次拿到该牌伤害更高）
+				if card_id == "fireball":
+					GameState.variables["fireball_usage_bonus"] = fireball_permanent_bonus + 2
+					_log("  [color=orange]火球术威力增长！下次伤害+2[/color]")
 		"BLOCK":
 			if target == "SELF":
 				_set_player_anim("attack")
@@ -1119,6 +1143,11 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "SELF":
 				current_mana += amount
 				_log("  [color=cyan]+%d 真元[/color]" % amount)
+		"ADD_MANA_NEXT_TURN":
+			# 凝神：下回合开始时发放额外真元
+			if target == "SELF":
+				pending_next_turn_mana += amount
+				_log("  [color=cyan]下回合获得 +%d 真元[/color]" % amount)
 		"BREAK_BUFF":
 			var buff_list: Array[String] = ["strength"]
 			var removed_count: int = 0
@@ -1214,9 +1243,9 @@ func _apply_status(target: String, status_id: String, stacks: int) -> void:
 
 	if status_dict.has(status_id):
 		status_dict[status_id]["stacks"] += stacks
-		# 灼烧/触电叠加时延长回合数
+		# 灼烧/触电叠加时重置持续回合为2
 		if status_id in ["zhuoshao", "chudian"]:
-			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 2), stacks)
+			status_dict[status_id]["turns_left"] = 2
 		# 冰冻叠加时延长冻结回合
 		if status_id == "bingdong":
 			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 1), stacks)
@@ -1263,13 +1292,15 @@ func _process_enemy_statuses_start() -> void:
 			"burn":
 				dmg = 2
 			"zhuoshao":
-				# 灼烧：每回合扣3点血，持续2回合
-				dmg = 3
-				data["turns_left"] = data.get("turns_left", 2) - 1
-				if data["turns_left"] <= 0:
-					to_remove.append(status_id)
-				_log("  [color=orange]灼烧发作[/color]")
-				_show_hit_effect("sprite_fire")
+				"zhuoshao":
+			# 灼烧：第1层每回合2血，每多1层伤害+1（2层=3血,3层=4血...），持续2回合
+			var zstacks: int = data.get("stacks", 1)
+			dmg = 2 + max(0, zstacks - 1) + GameState.variables.get("burn_damage_bonus", 0)
+			data["turns_left"] = data.get("turns_left", 2) - 1
+			if data["turns_left"] <= 0:
+				to_remove.append(status_id)
+			_log("  [color=orange]灼烧发作(%d层) -%d血[/color]" % [zstacks, dmg])
+			_show_hit_effect("sprite_fire")
 			"chudian":
 				# 触电：每回合扣2点血，持续2回合
 				dmg = 2
