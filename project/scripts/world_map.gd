@@ -1,368 +1,1002 @@
 extends Control
-## 世界地图场景 - 节点选择与进度推进
+## 世界地图场景 - 黄皮纸分叉路线地图风格
+## 固定路线结构：3条分支→汇合→2条分支→汇合→Boss
 
+# -- UI引用 --
 @onready var title_label: Label = $TitleLabel
 @onready var info_panel: Panel = $InfoPanel
 @onready var realm_info: Label = $InfoPanel/RealmInfo
-@onready var tech_info: Label = $InfoPanel/TechInfo
-@onready var cultivate_btn: Button = $InfoPanel/CultivateBtn
-@onready var node_container: Control = $NodeContainer
+@onready var backpack_btn: Button = $BackpackBtn
+@onready var lines_layer: Control = $MapArea/LinesLayer
+@onready var node_container: Control = $MapArea/NodeContainer
 @onready var detail_panel: Panel = $NodeDetailPanel
 @onready var detail_label: Label = $NodeDetailPanel/NodeDetailLabel
 @onready var enter_btn: Button = $NodeDetailPanel/EnterBtn
+@onready var backpack_panel: Panel = $BackpackPanel
+@onready var backpack_tabs: HBoxContainer = $BackpackPanel/BackpackTabs
+@onready var backpack_content: Label = $BackpackPanel/BackpackContent
+@onready var backpack_close_btn: Button = $BackpackPanel/BackpackCloseBtn
+@onready var shop_panel: Panel = $ShopPanel
+@onready var shop_label: Label = $ShopPanel/ShopLabel
+@onready var shop_items_container: VBoxContainer = $ShopPanel/ShopItemsContainer
+@onready var shop_close_btn: Button = $ShopPanel/ShopCloseBtn
 
-# 地图节点
-var map_nodes: Array[Dictionary] = []
-var node_buttons: Array[Control] = []
-var selected_node: Dictionary = {}
-var current_layer_nodes: Array[Dictionary] = []
+# -- 地图数据 --
+var map_nodes: Dictionary = {}  # id -> node_data
+var map_connections: Array = []  # [{from, to}, ...]
+var node_buttons: Dictionary = {}  # id -> Button
+var selected_node_id: String = ""
+var available_nodes: Array[String] = []
+
+# -- 商店数据 --
+var shop_inventory: Array = []
+
+# -- 背包当前tab --
+var current_tab: String = "techniques"
+
+# -- 黄皮纸配色 --
+const PARCHMENT_INK := Color(0.30, 0.20, 0.10, 1)
+const PARCHMENT_LINE := Color(0.45, 0.35, 0.25, 0.7)
+const PARCHMENT_LINE_ACTIVE := Color(0.60, 0.45, 0.25, 0.9)
+const NODE_START_COLOR := Color(0.75, 0.65, 0.50, 1)
+const NODE_BATTLE_COLOR := Color(0.55, 0.40, 0.35, 1)
+const NODE_ELITE_COLOR := Color(0.70, 0.35, 0.15, 1)
+const NODE_BOSS_COLOR := Color(0.60, 0.20, 0.20, 1)
+const NODE_EVENT_COLOR := Color(0.25, 0.55, 0.70, 1)
+const NODE_REST_COLOR := Color(0.35, 0.60, 0.35, 1)
+const NODE_SHOP_COLOR := Color(0.80, 0.60, 0.20, 1)
+
+# -- 敌人池 --
+const NORMAL_ENEMIES := ["shanlangyao", "zhizhujing", "shujing",
+						  "shixianggui", "fengmo", "shuigui",
+						  "huoya", "tufeixiushi"]
+const ELITE_ENEMIES := ["qianniansheyao", "xieuxiasanxiu"]
+
+# -- 列位置映射 (col -> x pixel in 1920 viewport) --
+const COL_X = {
+	0: 480, 1: 960, 2: 1440
+}
+
+# -- 地图总层数 --
+# 固定结构：
+# 第1-4层：路1（左）第1-9节点, 路2（中）第1-10节点, 路3（右）第1-8节点
+# 第5层：汇合点（路1第4, 路2第5, 路3第3 → 汇合）
+# 第6-10层：两条分支各5节点
+# 第11层：再次汇合 → Boss
+var MAP_TOTAL_LAYERS: int = 11
+
 
 func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
-	_generate_map()
-	# 世界地图播放封面BGM作为背景音乐
+	_init_map()
 	AudioManager.play_bgm("cover")
 
 
 func _setup_ui() -> void:
-	title_label.add_theme_font_size_override("font_size", 22)
+	title_label.add_theme_font_size_override("font_size", 28)
+	title_label.add_theme_color_override("font_color", PARCHMENT_INK)
 	realm_info.add_theme_font_size_override("font_size", 14)
-	tech_info.add_theme_font_size_override("font_size", 14)
+	realm_info.add_theme_color_override("font_color", PARCHMENT_INK)
 	UITheme.style_as_primary(enter_btn)
 	enter_btn.add_theme_font_size_override("font_size", 18)
-	UITheme.style_as_large(cultivate_btn)
-	cultivate_btn.add_theme_font_size_override("font_size", 16)
+	enter_btn.add_theme_color_override("font_color", PARCHMENT_INK)
+	# 背包按钮
+	UITheme.style_as_secondary(backpack_btn)
+	backpack_btn.add_theme_font_size_override("font_size", 18)
+	backpack_btn.text = "🎒 背包"
+	# 背包面板
 	detail_label.add_theme_font_size_override("font_size", 14)
+	detail_label.add_theme_color_override("font_color", PARCHMENT_INK)
+	backpack_content.add_theme_font_size_override("font_size", 14)
+	backpack_content.add_theme_color_override("font_color", PARCHMENT_INK)
+	UITheme.style_as_secondary(backpack_close_btn)
+	backpack_close_btn.add_theme_font_size_override("font_size", 16)
+	# 商店面板
+	shop_label.add_theme_font_size_override("font_size", 16)
+	shop_label.add_theme_color_override("font_color", PARCHMENT_INK)
+	UITheme.style_as_secondary(shop_close_btn)
+	shop_close_btn.add_theme_font_size_override("font_size", 16)
+	_style_parchment_panel(info_panel)
+	_style_parchment_panel(detail_panel)
+	_style_parchment_panel(backpack_panel)
+	_style_parchment_panel(shop_panel)
 	_update_info_panel()
+
+
+func _style_parchment_panel(panel: Panel) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.78, 0.68, 0.52, 0.85)
+	style.border_color = Color(0.45, 0.35, 0.25, 1)
+	style.border_width_left = 2
+	style.border_width_right = 2
+	style.border_width_top = 2
+	style.border_width_bottom = 2
+	style.corner_radius_top_left = 4
+	style.corner_radius_top_right = 4
+	style.corner_radius_bottom_left = 4
+	style.corner_radius_bottom_right = 4
+	panel.add_theme_stylebox_override("panel", style)
 
 
 func _connect_signals() -> void:
 	enter_btn.pressed.connect(_on_enter_node)
-	cultivate_btn.pressed.connect(_on_cultivate)
+	backpack_btn.pressed.connect(_on_backpack)
+	backpack_close_btn.pressed.connect(_on_backpack_close)
+	shop_close_btn.pressed.connect(_on_shop_close)
 
 
-func _generate_map() -> void:
-	# 清除旧节点
-	for btn in node_buttons:
-		btn.queue_free()
-	node_buttons.clear()
-	
-	# 根据当前层数生成地图
-	var realm = ContentRegistry.get_realm(GameState.realm_id)
-	if realm.is_empty():
-		realm_info.text = "未知境界"
-		return
-	
-	var total_layers: int = realm.get("total_layers", 20)
-	var current: int = GameState.realm_layer
-	
-	title_label.text = "%s - 第%d层/%d层" % [realm.get("name", "练气"), current, total_layers]
-	
-	# 生成当前层可选节点
-	current_layer_nodes = _generate_layer_nodes(current, total_layers)
-	
-	# 布局节点
-	_layout_nodes()
+## 安全地从数组中随机选取
+func _safe_pick(arr: Array, fallback: String) -> String:
+	var result = RNGService.pick_random(arr)
+	if result == null or result is bool:
+		return fallback
+	return str(result)
+
+
+func _init_map() -> void:
+	if GameState.map_data.is_empty():
+		_generate_map()
+	else:
+		_load_map_from_state()
+	_create_node_buttons()
+	_draw_map_lines()
+	_update_available_nodes()
+	_update_button_states()
 	_update_info_panel()
 
 
-func _generate_layer_nodes(layer: int, total: int) -> Array[Dictionary]:
-	var nodes: Array[Dictionary] = []
-	
-	# 是否是boss层（最后一层）
-	if layer >= total:
-		# Boss节点
-		var realm = ContentRegistry.get_realm(GameState.realm_id)
-		nodes.append({
-			"id": "boss_node",
-			"type": "BOSS",
-			"enemy_id": realm.get("boss", "boss_liangi"),
-			"label": "⚔ 瓶颈Boss",
-			"description": "冲击瓶颈的最终试炼！",
-			"color": Color(0.8, 0.2, 0.2),
-			"visited": "boss_node" in GameState.visited_nodes
-		})
-		# 突破节点
-		nodes.append({
-			"id": "breakthrough_node",
-			"type": "BREAKTHROUGH",
-			"enemy_id": "",
-			"label": "★ 冲击瓶颈",
-			"description": "冲击筑基境界",
-			"color": Color(0.9, 0.8, 0.2),
-			"visited": "breakthrough_node" in GameState.visited_nodes
-		})
-	elif layer % 5 == 0 and layer > 0:
-		# 每5层精英战
-		var elite_enemies = ["qianniansheyao", "xieuxiasanxiu"]
-		var e_id = RNGService.pick_random(elite_enemies)
-		nodes.append({
-			"id": "elite_%d" % layer,
-			"type": "ELITE",
-			"enemy_id": e_id if e_id else "qianniansheyao",
-			"label": "💀 精英战",
-			"description": "强大的敌人拦住了去路",
-			"color": Color(0.7, 0.4, 0.1),
-			"visited": false
-		})
-		# 同时提供一个事件选择
-		nodes.append({
-			"id": "event_%d" % layer,
-			"type": "EVENT",
-			"event_id": "",
-			"label": "📜 修炼奇遇",
-			"description": "发现一处修炼洞府",
-			"color": Color(0.2, 0.6, 0.8),
-			"visited": false
-		})
-	else:
-		# 普通层：提供战斗节点 + 偶尔事件
-		var normal_enemies = ["shanlangyao", "zhizhujing", "shujing",
-							   "shixianggui", "fengmo", "shuigui",
-							   "huoya", "tufeixiushi"]
-		var enemy_id = RNGService.pick_random(normal_enemies)
-		if enemy_id == null: enemy_id = "shanlangyao"
-		
-		nodes.append({
-			"id": "battle_%d" % layer,
-			"type": "BATTLE",
-			"enemy_id": enemy_id,
-			"label": "⚔ %s" % ContentRegistry.get_enemy(enemy_id).get("name", "战斗"),
-			"description": "遭遇敌人",
-			"color": Color(0.5, 0.3, 0.3),
-			"visited": "battle_%d" % layer in GameState.visited_nodes
-		})
-		
-		# 分叉：有一定概率有额外节点
-		if RNGService.chance(0.4):
-			var extra_type = RNGService.pick_random(["EVENT", "REST", "SHOP"])
-			match extra_type:
-				"EVENT":
-					nodes.append({
-						"id": "event_%d" % layer,
-						"type": "EVENT",
-						"event_id": "",
-						"label": "📜 奇遇",
-						"description": "发现有趣的事",
-						"color": Color(0.2, 0.6, 0.8),
-						"visited": false
-					})
-				"REST":
-					nodes.append({
-						"id": "rest_%d" % layer,
-						"type": "REST",
-						"event_id": "",
-						"label": "🏔 休息",
-						"description": "找到一处安全的地方休息，恢复10HP",
-						"color": Color(0.3, 0.7, 0.3),
-						"visited": false
-					})
-				"SHOP":
-					nodes.append({
-						"id": "shop_%d" % layer,
-						"type": "SHOP",
-						"event_id": "",
-						"label": "🏪 商人",
-						"description": "遇到一位游方商修",
-						"color": Color(0.8, 0.6, 0.2),
-						"visited": false
-					})
-	
-	return nodes
+## 计算Y位置（从下往上推进）
+func _layer_y(layer: int) -> float:
+	# 底部(起点) y=980, 顶部(boss) y=80
+	var top_y: float = 80.0
+	var bottom_y: float = 980.0
+	var spacing: float = (bottom_y - top_y) / float(MAP_TOTAL_LAYERS)
+	return bottom_y - layer * spacing
 
 
-func _layout_nodes() -> void:
-	var spacing: float = 160.0
-	var start_x: float = 80.0
-	var y_pos: float = node_container.size.y * 0.5
-	
-	for i in range(current_layer_nodes.size()):
-		var node_data = current_layer_nodes[i]
-		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(120, 80)
-		btn.text = node_data.get("label", "?")
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.add_theme_color_override("font_color", node_data.get("color", Color.WHITE))
-		
-		var pos_x = start_x + i * spacing
-		btn.position = Vector2(pos_x, y_pos - 40)
-		
-		if node_data.get("visited", false):
-			btn.modulate.a = 0.4
-			btn.disabled = true
-		
-		var node_id = node_data.get("id", "")
-		btn.pressed.connect(_on_node_selected.bind(node_data))
-		
-		node_container.add_child(btn)
-		node_buttons.append(btn)
+## --- 程序化地图生成（固定路线结构） ---
+func _generate_map() -> void:
+	var realm = ContentRegistry.get_realm(GameState.realm_id)
+	var boss_id: String = "boss_liangi"
+	if not realm.is_empty():
+		boss_id = str(realm.get("boss", "boss_liangi"))
+
+	map_connections.clear()
+	map_nodes.clear()
+
+	# === 阶段1：起点 ===
+	map_nodes["start"] = {
+		"id": "start", "layer": 0, "col": 1,
+		"type": "START", "enemy_id": "",
+		"label": "起点", "visited": true
+	}
+
+	# === 阶段2：三条分支路线 ===
+	# 路线1（左路）9个节点：layer 1-4, 6-10 (第5层汇合)
+	# 路线2（中路）10个节点：layer 1-5, 6-10 (第5层汇合前还在中路)
+	# 路线3（右路）8个节点：layer 1-3, 6-10 (第4层汇合)
+
+	# 各路线节点分布：
+	# 路线1（左9节点）：l1_start→l1_1→l1_2→l1_3→merge1→b1_1→b1_2→b1_3→b1_4→merge2
+	# 路线2（中10节点）：l2_start→l2_1→l2_2→l2_3→l2_4→merge1→b2_1→b2_2→b2_3→b2_4→merge2
+	# 路线3（右8节点）：l3_start→l3_1→l3_2→merge1→b3_1→b3_2→b3_3→b3_4→merge2
+
+	# 第1层：3条路线各自分叉
+	var l1_ids := ["l1_1", "l1_2", "l1_3"]  # 左路前3节点
+	var l2_ids := ["l2_1", "l2_2", "l2_3", "l2_4"]  # 中路前4节点
+	var l3_ids := ["l3_1", "l3_2"]  # 右路前2节点
+
+	# 分配节点类型 - 精英/商店/休息/事件
+	var left_elites := ["l1_2"]  # 左路1精英
+	var mid_elites := ["l2_2", "l2_4"]  # 中路2精英
+	var right_elites := ["l3_1"]  # 右路1精英
+
+	var shop_nodes := ["l2_3"]  # 商店节点
+	var rest_nodes := ["l1_3"]  # 休息节点
+	var event_nodes := ["l3_2"]  # 奇遇节点
+
+	# 左路节点（col=0, layer 1-3）
+	for i in range(l1_ids.size()):
+		var layer: int = i + 1
+		var node_type: String = "BATTLE"
+		if l1_ids[i] in left_elites:
+			node_type = "ELITE"
+		elif l1_ids[i] in shop_nodes:
+			node_type = "SHOP"
+		elif l1_ids[i] in rest_nodes:
+			node_type = "REST"
+		elif l1_ids[i] in event_nodes:
+			node_type = "EVENT"
+		map_nodes[l1_ids[i]] = {
+			"id": l1_ids[i], "layer": layer, "col": 0,
+			"type": node_type,
+			"enemy_id": _get_enemy_for_type(node_type),
+			"label": _node_label(node_type, false), "visited": false
+		}
+
+	# 中路节点（col=1, layer 1-4）
+	for i in range(l2_ids.size()):
+		var layer: int = i + 1
+		var node_type: String = "BATTLE"
+		if l2_ids[i] in mid_elites:
+			node_type = "ELITE"
+		elif l2_ids[i] in shop_nodes:
+			node_type = "SHOP"
+		elif l2_ids[i] in rest_nodes:
+			node_type = "REST"
+		elif l2_ids[i] in event_nodes:
+			node_type = "EVENT"
+		map_nodes[l2_ids[i]] = {
+			"id": l2_ids[i], "layer": layer, "col": 1,
+			"type": node_type,
+			"enemy_id": _get_enemy_for_type(node_type),
+			"label": _node_label(node_type, false), "visited": false
+		}
+
+	# 右路节点（col=2, layer 1-2）
+	for i in range(l3_ids.size()):
+		var layer: int = i + 1
+		var node_type: String = "BATTLE"
+		if l3_ids[i] in right_elites:
+			node_type = "ELITE"
+		elif l3_ids[i] in shop_nodes:
+			node_type = "SHOP"
+		elif l3_ids[i] in rest_nodes:
+			node_type = "REST"
+		elif l3_ids[i] in event_nodes:
+			node_type = "EVENT"
+		map_nodes[l3_ids[i]] = {
+			"id": l3_ids[i], "layer": layer, "col": 2,
+			"type": node_type,
+			"enemy_id": _get_enemy_for_type(node_type),
+			"label": _node_label(node_type, false), "visited": false
+		}
+
+	# 连接：start → 三条路第一个节点
+	map_connections.append({"from": "start", "to": "l1_1"})
+	map_connections.append({"from": "start", "to": "l2_1"})
+	map_connections.append({"from": "start", "to": "l3_1"})
+
+	# 左路内部连接
+	map_connections.append({"from": "l1_1", "to": "l1_2"})
+	map_connections.append({"from": "l1_2", "to": "l1_3"})
+
+	# 中路内部连接
+	map_connections.append({"from": "l2_1", "to": "l2_2"})
+	map_connections.append({"from": "l2_2", "to": "l2_3"})
+	map_connections.append({"from": "l2_3", "to": "l2_4"})
+
+	# 右路内部连接
+	map_connections.append({"from": "l3_1", "to": "l3_2"})
+
+	# === 阶段3：第一次汇合 ===
+	# 路线1第4节点、路线2第5节点、路线3第3节点 → 汇合为1个节点
+	# 即：l1_3→merge1, l2_4→merge1, l3_2→merge1
+	map_nodes["merge1"] = {
+		"id": "merge1", "layer": 4, "col": 1,
+		"type": "EVENT",
+		"enemy_id": "",
+		"label": _node_label("EVENT", false), "visited": false
+	}
+	map_connections.append({"from": "l1_3", "to": "merge1"})
+	map_connections.append({"from": "l2_4", "to": "merge1"})
+	map_connections.append({"from": "l3_2", "to": "merge1"})
+
+	# === 阶段4：两条分支路线各5节点 ===
+	# 分支1（左5节点）：b1_1→b1_2→b1_3→b1_4→merge2
+	# 分支2（右5节点）：b2_1→b2_2→b2_3→b2_4→merge2
+	var b1_ids := ["b1_1", "b1_2", "b1_3", "b1_4"]
+	var b2_ids := ["b2_1", "b2_2", "b2_3", "b2_4"]
+
+	# 精英分配（每条2精英）
+	var b1_elites := ["b1_2", "b1_4"]
+	var b2_elites := ["b2_2", "b2_4"]
+
+	# 商店/休息/事件
+	var b_shop := ["b1_3"]  # 后半段商店
+	var b_rest := ["b2_3"]  # 后半段休息
+
+	for i in range(b1_ids.size()):
+		var layer: int = 5 + i + 1  # layer 6-9
+		var node_type: String = "BATTLE"
+		if b1_ids[i] in b1_elites:
+			node_type = "ELITE"
+		elif b1_ids[i] in b_shop:
+			node_type = "SHOP"
+		elif b1_ids[i] in b_rest:
+			node_type = "REST"
+		map_nodes[b1_ids[i]] = {
+			"id": b1_ids[i], "layer": layer, "col": 0.5,
+			"type": node_type,
+			"enemy_id": _get_enemy_for_type(node_type),
+			"label": _node_label(node_type, false), "visited": false
+		}
+
+	for i in range(b2_ids.size()):
+		var layer: int = 5 + i + 1  # layer 6-9
+		var node_type: String = "BATTLE"
+		if b2_ids[i] in b2_elites:
+			node_type = "ELITE"
+		elif b2_ids[i] in b_shop:
+			node_type = "SHOP"
+		elif b2_ids[i] in b_rest:
+			node_type = "REST"
+		map_nodes[b2_ids[i]] = {
+			"id": b2_ids[i], "layer": layer, "col": 1.5,
+			"type": node_type,
+			"enemy_id": _get_enemy_for_type(node_type),
+			"label": _node_label(node_type, false), "visited": false
+		}
+
+	# 连接：merge1 → 两条分支
+	map_connections.append({"from": "merge1", "to": "b1_1"})
+	map_connections.append({"from": "merge1", "to": "b2_1"})
+
+	# 分支1内部
+	map_connections.append({"from": "b1_1", "to": "b1_2"})
+	map_connections.append({"from": "b1_2", "to": "b1_3"})
+	map_connections.append({"from": "b1_3", "to": "b1_4"})
+
+	# 分支2内部
+	map_connections.append({"from": "b2_1", "to": "b2_2"})
+	map_connections.append({"from": "b2_2", "to": "b2_3"})
+	map_connections.append({"from": "b2_3", "to": "b2_4"})
+
+	# === 阶段5：第二次汇合 → Boss ===
+	# 第10层所有路线汇合，然后Boss
+	map_nodes["merge2"] = {
+		"id": "merge2", "layer": 10, "col": 1,
+		"type": "BATTLE",
+		"enemy_id": _safe_pick(NORMAL_ENEMIES, "shanlangyao"),
+		"label": _node_label("BATTLE", false), "visited": false
+	}
+	map_connections.append({"from": "b1_4", "to": "merge2"})
+	map_connections.append({"from": "b2_4", "to": "merge2"})
+
+	# Boss
+	map_nodes["boss"] = {
+		"id": "boss", "layer": MAP_TOTAL_LAYERS, "col": 1,
+		"type": "BOSS", "enemy_id": boss_id,
+		"label": "⚔ Boss", "visited": false
+	}
+	map_connections.append({"from": "merge2", "to": "boss"})
+
+	# 保存到GameState
+	GameState.map_data = {
+		"nodes": map_nodes.duplicate(true),
+		"connections": map_connections.duplicate(true),
+		"depth": MAP_TOTAL_LAYERS,
+	}
+	GameState.map_position = "start"
+	GameState.locked_nodes = []
+	SaveService.save_game()
 
 
-func _on_node_selected(node_data: Dictionary) -> void:
-	selected_node = node_data
-	detail_panel.visible = true
-	
-	var text = ""
-	match node_data.get("type", ""):
-		"BATTLE", "ELITE", "BOSS":
-			var enemy = ContentRegistry.get_enemy(node_data.get("enemy_id", ""))
-			text = "类型: %s\n" % node_data.get("type", "战斗")
-			text += "敌人: %s\n" % enemy.get("name", "未知")
-			text += "HP: %d\n\n" % enemy.get("max_hp", 0)
-			text += node_data.get("description", "")
-		"EVENT":
-			text = "类型: 奇遇事件\n\n"
-			text += node_data.get("description", "一段奇妙的遭遇...")
-		"REST":
-			text = "类型: 休息\n\n"
-			text += "恢复10HP，修炼功法"
-		"SHOP":
-			text = "类型: 商人\n\n"
-			text += "购买灵药和法宝"
-		"BREAKTHROUGH":
-			var realm = ContentRegistry.get_realm(GameState.realm_id)
-			var bt_lingqi = realm.get("breakthrough_lingqi", 50)
-			var rate = GameState.get_breakthrough_rate()
-			
-			# 计算额外加成
-			var bonus: float = 0.0
-			var bonus_desc: String = ""
-			for e in GameState.elixirs:
-				if e.get("id") == "pozhangedan" and e.get("count", 0) > 0:
-					bonus += 0.2
-					bonus_desc += "\n  破障丹: +20%"
-					break
-			if GameState.lingqi > bt_lingqi:
-				var extra_lingqi: int = min(GameState.lingqi - bt_lingqi, 40)
-				var lingqi_bonus: float = min(extra_lingqi / 20.0 * 0.15, 0.3)
-				if lingqi_bonus > 0:
-					bonus += lingqi_bonus
-					bonus_desc += "\n  投入灵气: +%.0f%%" % [lingqi_bonus * 100]
-			if GameState.relics_equipped.size() > 0:
-				bonus += GameState.relics_equipped.size() * 0.1
-				bonus_desc += "\n  法宝共鸣: +%.0f%%" % [GameState.relics_equipped.size() * 10]
-			var final_rate = min(rate + bonus, 0.8)
-			
-			text = "类型: 冲击瓶颈\n\n"
-			text += "需要灵气: %d\n" % bt_lingqi
-			text += "当前灵气: %d\n" % GameState.lingqi
-			text += "基础成功率: %.0f%%\n" % (rate * 100)
-			if bonus > 0:
-				text += "加成:%s\n" % bonus_desc
-				text += "最终成功率: %.0f%%\n" % (final_rate * 100)
-			if GameState.lingqi < bt_lingqi:
-				text += "\n[color=red]灵气不足！[/color]"
+func _get_enemy_for_type(node_type: String) -> String:
+	match node_type:
+		"BATTLE": return _safe_pick(NORMAL_ENEMIES, "shanlangyao")
+		"ELITE": return _safe_pick(ELITE_ENEMIES, "qianniansheyao")
+		"BOSS": return "boss_liangi"
+		_: return ""
+
+
+func _load_map_from_state() -> void:
+	map_nodes = GameState.map_data.get("nodes", {})
+	map_connections = GameState.map_data.get("connections", [])
+	MAP_TOTAL_LAYERS = GameState.map_data.get("depth", 11)
+	# 同步visited状态
+	for node_id in map_nodes:
+		if node_id in GameState.visited_nodes:
+			map_nodes[node_id]["visited"] = true
+		# 确保enemy_id是String类型
+		if map_nodes[node_id].has("enemy_id"):
+			var eid = map_nodes[node_id]["enemy_id"]
+			if eid is bool or eid == null:
+				map_nodes[node_id]["enemy_id"] = ""
 			else:
-				text += "\n[color=green]可以冲击！[/color]"
-	
+				map_nodes[node_id]["enemy_id"] = str(eid)
+
+
+func _node_label(type: String, is_visited: bool) -> String:
+	var mark = " ✗" if is_visited else ""
+	match type:
+		"START": return "起点" + mark
+		"BATTLE": return "⚔ ?" + mark
+		"ELITE": return "💀 ?" + mark
+		"BOSS": return "⚔ Boss" + mark
+		"EVENT": return "📜 奇遇" + mark
+		"REST": return "🏔 休息" + mark
+		"SHOP": return "🏪 商人" + mark
+	return "?" + mark
+
+
+func _node_color(type: String) -> Color:
+	match type:
+		"START": return NODE_START_COLOR
+		"BATTLE": return NODE_BATTLE_COLOR
+		"ELITE": return NODE_ELITE_COLOR
+		"BOSS": return NODE_BOSS_COLOR
+		"EVENT": return NODE_EVENT_COLOR
+		"REST": return NODE_REST_COLOR
+		"SHOP": return NODE_SHOP_COLOR
+	return Color.WHITE
+
+
+func _get_node_pos(node_data: Dictionary) -> Vector2:
+	var col = node_data.get("col", 1)
+	var layer = node_data.get("layer", 0)
+	# 支持0.5和1.5的中间列
+	var x: float = COL_X.get(col, 960.0) if COL_X.has(col) else 960.0
+	var y: float = _layer_y(layer)
+	return Vector2(x, y)
+
+
+func _create_node_buttons() -> void:
+	for btn in node_buttons.values():
+		btn.queue_free()
+	node_buttons.clear()
+
+	for node_id in map_nodes:
+		var node_data = map_nodes[node_id]
+		var pos = _get_node_pos(node_data)
+		var node_type: String = str(node_data.get("type", "BATTLE"))
+		var is_visited: bool = node_data.get("visited", false)
+
+		var btn = Button.new()
+		btn.custom_minimum_size = Vector2(120, 55)
+		btn.text = _node_label(node_type, is_visited)
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.add_theme_color_override("font_color", _node_color(node_type))
+		btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+		# 黄皮纸风格按钮背景
+		var btn_style := StyleBoxFlat.new()
+		btn_style.bg_color = Color(0.75, 0.65, 0.50, 0.85)
+		btn_style.border_color = Color(0.45, 0.35, 0.25, 0.9)
+		btn_style.border_width_left = 2
+		btn_style.border_width_right = 2
+		btn_style.border_width_top = 2
+		btn_style.border_width_bottom = 2
+		btn_style.corner_radius_top_left = 8
+		btn_style.corner_radius_top_right = 8
+		btn_style.corner_radius_bottom_left = 8
+		btn_style.corner_radius_bottom_right = 8
+		btn.add_theme_stylebox_override("normal", btn_style)
+
+		var hover_style := StyleBoxFlat.new()
+		hover_style.bg_color = Color(0.85, 0.75, 0.60, 0.9)
+		hover_style.border_color = Color(0.55, 0.45, 0.30, 1)
+		hover_style.border_width_left = 3
+		hover_style.border_width_right = 3
+		hover_style.border_width_top = 3
+		hover_style.border_width_bottom = 3
+		hover_style.corner_radius_top_left = 8
+		hover_style.corner_radius_top_right = 8
+		hover_style.corner_radius_bottom_left = 8
+		hover_style.corner_radius_top_right = 8
+		btn.add_theme_stylebox_override("hover", hover_style)
+
+		var disabled_style := StyleBoxFlat.new()
+		disabled_style.bg_color = Color(0.65, 0.58, 0.45, 0.4)
+		disabled_style.border_color = Color(0.40, 0.35, 0.30, 0.3)
+		disabled_style.border_width_left = 1
+		disabled_style.border_width_right = 1
+		disabled_style.border_width_top = 1
+		disabled_style.border_width_bottom = 1
+		disabled_style.corner_radius_top_left = 8
+		disabled_style.corner_radius_top_right = 8
+		disabled_style.corner_radius_bottom_left = 8
+		disabled_style.corner_radius_bottom_right = 8
+		btn.add_theme_stylebox_override("disabled", disabled_style)
+
+		btn.position = pos - Vector2(60, 27)
+		btn.pressed.connect(_on_node_selected.bind(node_id))
+		node_container.add_child(btn)
+		node_buttons[node_id] = btn
+
+
+func _draw_map_lines() -> void:
+	var segments: Array = []
+	var current_pos_id = GameState.map_position
+
+	for conn in map_connections:
+		var from_id: String = str(conn.get("from", ""))
+		var to_id: String = str(conn.get("to", ""))
+		if not map_nodes.has(from_id) or not map_nodes.has(to_id):
+			continue
+		var from_data = map_nodes[from_id]
+		var to_data = map_nodes[to_id]
+		var from_pos = _get_node_pos(from_data)
+		var to_pos = _get_node_pos(to_data)
+
+		var from_visited = from_data.get("visited", false) or from_id == current_pos_id
+		var to_locked = to_id in GameState.locked_nodes
+		var line_color = PARCHMENT_LINE
+		var line_width = 2.5
+
+		if to_locked:
+			line_color = Color(0.30, 0.28, 0.25, 0.3)
+			line_width = 1.5
+		elif from_visited and not to_locked:
+			line_color = PARCHMENT_LINE_ACTIVE
+			line_width = 3.0
+
+		segments.append({
+			"from": from_pos, "to": to_pos,
+			"color": line_color, "width": line_width
+		})
+
+	var circles: Array = []
+	for node_id in map_nodes:
+		var node_data = map_nodes[node_id]
+		var pos = _get_node_pos(node_data)
+		var node_type: String = str(node_data.get("type", "BATTLE"))
+		var is_visited: bool = node_data.get("visited", false)
+		var is_locked: bool = node_id in GameState.locked_nodes
+		var is_available: bool = node_id in available_nodes
+
+		var state = "normal"
+		if is_visited:
+			state = "visited"
+		elif is_locked:
+			state = "locked"
+		elif is_available:
+			state = "available"
+
+		circles.append({
+			"pos": pos, "color": _node_color(node_type), "state": state
+		})
+
+	lines_layer.update_lines(segments)
+	lines_layer.update_circles(circles)
+
+
+func _update_available_nodes() -> void:
+	available_nodes.clear()
+	var current = GameState.map_position
+
+	for conn in map_connections:
+		if str(conn.get("from", "")) == current:
+			var to_id: String = str(conn.get("to", ""))
+			if map_nodes.has(to_id):
+				if not map_nodes[to_id].get("visited", false) and to_id not in GameState.locked_nodes:
+					if to_id not in available_nodes:
+						available_nodes.append(to_id)
+
+
+func _update_button_states() -> void:
+	_update_available_nodes()
+
+	for node_id in node_buttons:
+		var btn: Button = node_buttons[node_id]
+		var node_data = map_nodes[node_id]
+		var node_type: String = str(node_data.get("type", "BATTLE"))
+		var is_visited: bool = node_data.get("visited", false)
+
+		if is_visited:
+			btn.text = _node_label(node_type, true)
+			btn.modulate.a = 0.35
+			btn.disabled = true
+		elif node_id in GameState.locked_nodes:
+			btn.modulate.a = 0.25
+			btn.disabled = true
+		elif node_id in available_nodes:
+			btn.modulate.a = 1.0
+			btn.disabled = false
+		else:
+			btn.modulate.a = 0.45
+			btn.disabled = true
+
+	_draw_map_lines()
+
+
+func _on_node_selected(node_id: String) -> void:
+	selected_node_id = node_id
+	detail_panel.visible = true
+
+	var node_data = map_nodes[node_id]
+	var text = ""
+	var node_type: String = str(node_data.get("type", ""))
+
+	match node_type:
+		"BATTLE":
+			text = "类型: 普通战斗\n\n敌人: ???\n\n进入战斗后才能知道对手！"
+		"ELITE":
+			text = "类型: 精英战斗\n\n敌人: ???\n\n⚠ 精英怪：血量×1.5，伤害×1.5\n胜利后可获得奖励！"
+		"BOSS":
+			text = "类型: 瓶颈Boss\n\n冲击瓶颈的最终试炼！\n\n⚠ 此战不可退缩！"
+		"EVENT":
+			text = "类型: 奇遇事件\n\n一段奇妙的遭遇..."
+		"REST":
+			text = "类型: 休息\n\n找到一处安全之地\n恢复10HP"
+		"SHOP":
+			text = "类型: 商人\n\n可以用灵石购买法宝和功法"
+		"START":
+			text = "起点\n\n你已经在这里了"
+			enter_btn.disabled = true
+
 	detail_label.text = text
 	enter_btn.text = "进入"
+	if node_type != "START":
+		enter_btn.disabled = false
 
 
 func _on_enter_node() -> void:
-	if selected_node.is_empty():
+	if selected_node_id.is_empty():
 		return
-	
-	var node_type = selected_node.get("type", "")
-	var node_id = selected_node.get("id", "")
-	
-	GameState.visited_nodes.append(node_id)
-	GameState.current_node_id = node_id
-	EventBus.node_visited.emit(node_id)
-	
+
+	var node_data = map_nodes[selected_node_id]
+	var node_type: String = str(node_data.get("type", ""))
+
+	if node_type == "START":
+		return
+
+	# 标记为已访问
+	map_nodes[selected_node_id]["visited"] = true
+	GameState.visited_nodes.append(selected_node_id)
+	GameState.current_node_id = selected_node_id
+	GameState.map_position = selected_node_id
+	EventBus.node_visited.emit(selected_node_id)
+
+	# 路线锁定
+	_lock_other_branches(selected_node_id)
+
+	SaveService.save_game()
+	detail_panel.visible = false
+
 	match node_type:
 		"BATTLE", "ELITE", "BOSS":
-			GameState.next_enemy_id = selected_node.get("enemy_id", "")
+			var eid: String = str(node_data.get("enemy_id", ""))
+			GameState.next_enemy_id = eid
 			GameState.next_node_type = node_type
-			# Boss战前触发剧情事件
+			# Boss战前剧情
 			if node_type == "BOSS" and ContentRegistry.events.has("pre_boss"):
 				var played = GameState.variables.get("played_events", [])
 				if "pre_boss" not in played:
 					GameState.variables["force_story_event"] = "pre_boss"
-					GameState.variables["post_boss_enemy"] = selected_node.get("enemy_id", "")
+					GameState.variables["post_boss_enemy"] = eid
 					get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
 					return
+			# 精英怪胜利后需要奖励，标记来源
+			if node_type == "ELITE":
+				GameState.variables["reward_source"] = "elite"
 			get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
 		"EVENT":
-			# 简化：随机给奖励
-			var reward_type = RNGService.pick_random(["lingqi", "hp", "card"])
-			match reward_type:
-				"lingqi":
-					var amount = RNGService.randi_range(3, 8)
-					GameState.lingqi += amount
-					_log_event("在修炼洞府中悟道，获得 %d 灵气" % amount)
-				"hp":
-					var amount = RNGService.randi_range(3, 8)
-					GameState.hp = min(GameState.max_hp, GameState.hp + amount)
-					_log_event("找到一处灵泉，恢复 %d HP" % amount)
-				"card":
-					var available_cards = ["lieyanshan", "hanbingci", "leitingzhan", "xuanwudun"]
-					var card_id = RNGService.pick_random(available_cards)
-					if card_id:
-						GameState.add_card_to_deck(card_id)
-						_log_event("获得法术: %s" % ContentRegistry.get_card(card_id).get("name", card_id))
+			_apply_event_reward()
 			SaveService.save_game()
-			_advance_layer()
+			_refresh_map()
 		"REST":
 			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
 			_log_event("休息片刻，恢复 10 HP")
 			SaveService.save_game()
-			_advance_layer()
+			_refresh_map()
 		"SHOP":
-			# 简化商人：用灵气换物品
-			_log_event("商人暂时离开，下次再来吧")
-			_advance_layer()
-		"BREAKTHROUGH":
-			var realm = ContentRegistry.get_realm(GameState.realm_id)
-			var bt_lingqi = realm.get("breakthrough_lingqi", 50)
-			if GameState.lingqi >= bt_lingqi:
-				# 先检查是否有突破前剧情
-				if ContentRegistry.events.has("pre_breakthrough"):
-					var played = GameState.variables.get("played_events", [])
-					if "pre_breakthrough" not in played:
-						GameState.variables["pre_breakthrough_pending"] = true
-						GameState.variables["post_breakthrough_node"] = node_id
-						get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-						return
-				_do_breakthrough()
-			else:
-				_log_event("灵气不足，需要 %d 灵气" % bt_lingqi)
-	
-	detail_panel.visible = false
+			_open_shop()
 
 
-func _advance_layer() -> void:
-	var realm = ContentRegistry.get_realm(GameState.realm_id)
-	var total_layers: int = realm.get("total_layers", 20)
-	GameState.realm_layer = min(GameState.realm_layer + 1, total_layers)
-	EventBus.realm_layer_changed.emit(GameState.realm_layer)
-	SaveService.save_game()
-	
-	# 检查是否有剧情事件需要触发
+func _lock_other_branches(chosen_id: String) -> void:
+	var chosen_data = map_nodes[chosen_id]
+	var chosen_layer = chosen_data.get("layer", 0)
+
+	var same_layer_ids: Array[String] = []
+	for nid in map_nodes:
+		if map_nodes[nid].get("layer", 0) == chosen_layer:
+			same_layer_ids.append(nid)
+
+	if same_layer_ids.size() <= 1:
+		return
+
+	# 汇合节点：有≥2条入路的节点
+	var merge_nodes: Array[String] = []
+	for nid in same_layer_ids:
+		var incoming_count = 0
+		for conn in map_connections:
+			if str(conn.get("to", "")) == nid:
+				incoming_count += 1
+		if incoming_count >= 2:
+			merge_nodes.append(nid)
+
+	for nid in same_layer_ids:
+		if nid == chosen_id:
+			continue
+		if nid in merge_nodes:
+			continue
+		if map_nodes[nid].get("visited", false):
+			continue
+		if nid not in GameState.locked_nodes:
+			GameState.locked_nodes.append(nid)
+
+
+func _apply_event_reward() -> void:
+	var reward_type = RNGService.pick_random(["lingqi", "hp", "card"])
+	if reward_type == null:
+		reward_type = "lingqi"
+	match str(reward_type):
+		"lingqi":
+			var amount = RNGService.randi_range(5, 15)
+			GameState.lingqi += amount
+			_log_event("在修炼洞府中悟道，获得 %d 灵石" % amount)
+		"hp":
+			var amount = RNGService.randi_range(5, 12)
+			GameState.hp = min(GameState.max_hp, GameState.hp + amount)
+			_log_event("找到一处灵泉，恢复 %d HP" % amount)
+		"card":
+			var available_cards = ["lieyanshan", "hanbingci", "leitingzhan", "xuanwudun"]
+			var card_id = RNGService.pick_random(available_cards)
+			if card_id != null:
+				GameState.add_card_to_deck(str(card_id))
+				_log_event("获得法术: %s" % ContentRegistry.get_card(str(card_id)).get("name", str(card_id)))
+
+
+func _refresh_map() -> void:
+	_update_button_states()
+	_update_info_panel()
+
 	var event_id = _check_story_event()
 	if not event_id.is_empty():
-		# 传入强制事件ID到叙事场景
 		GameState.variables["force_story_event"] = event_id
 		get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-	else:
-		_generate_map()
 
 
-func _on_cultivate() -> void:
-	get_tree().change_scene_to_file("res://scenes/CultivationScene.tscn")
+# --- 背包（3-tab） ---
+func _on_backpack() -> void:
+	backpack_panel.visible = true
+	current_tab = "techniques"
+	_create_backpack_tabs()
+	_update_backpack_content()
 
 
-## 检查当前进度是否触发剧情事件
+func _on_backpack_close() -> void:
+	backpack_panel.visible = false
+
+
+func _create_backpack_tabs() -> void:
+	for child in backpack_tabs.get_children():
+		child.queue_free()
+
+	var tabs := [
+		{"id": "techniques", "label": "📖 功法"},
+		{"id": "relics", "label": "🔮 法宝"},
+		{"id": "pets", "label": "🐾 灵宠"},
+	]
+
+	for tab in tabs:
+		var btn = Button.new()
+		btn.text = tab["label"]
+		btn.custom_minimum_size = Vector2(140, 40)
+		btn.add_theme_font_size_override("font_size", 16)
+		btn.add_theme_color_override("font_color", PARCHMENT_INK)
+		UITheme.style_as_secondary(btn)
+		if tab["id"] == current_tab:
+			# 当前tab高亮
+			var active_style := StyleBoxFlat.new()
+			active_style.bg_color = Color(0.85, 0.75, 0.60, 0.95)
+			active_style.border_color = Color(0.55, 0.45, 0.30, 1)
+			active_style.border_width_left = 3
+			active_style.border_width_right = 3
+			active_style.border_width_top = 3
+			active_style.border_width_bottom = 3
+			active_style.corner_radius_top_left = 8
+			active_style.corner_radius_top_right = 8
+			active_style.corner_radius_bottom_left = 8
+			active_style.corner_radius_bottom_right = 8
+			btn.add_theme_stylebox_override("normal", active_style)
+		btn.pressed.connect(_on_tab_switch.bind(tab["id"]))
+		backpack_tabs.add_child(btn)
+
+
+func _on_tab_switch(tab_id: String) -> void:
+	current_tab = tab_id
+	_create_backpack_tabs()
+	_update_backpack_content()
+
+
+func _update_backpack_content() -> void:
+	var text = ""
+
+	match current_tab:
+		"techniques":
+			# 功法tab：显示手牌库（每回合随机抽到的牌）
+			text += "── 手牌库 ──\n\n"
+			text += "以下手牌每回合随机抽取使用：\n\n"
+			for card_id in GameState.deck:
+				var card = ContentRegistry.get_card(str(card_id))
+				if not card.is_empty():
+					text += "  %s (%d真元) - %s\n" % [
+						str(card.get("name", "?")),
+						card.get("cost", 0),
+						str(card.get("description", ""))
+					]
+				else:
+					text += "  %s\n" % str(card_id)
+			if GameState.deck.is_empty():
+				text += "  (空)\n"
+
+		"relics":
+			# 法宝tab：显示法宝槽位和已装备法宝
+			text += "── 法宝槽位 ──\n\n"
+			text += "当前槽位: %d/%d\n\n" % [GameState.relics_equipped.size(), GameState.relic_slots]
+			if GameState.relics_equipped.is_empty():
+				text += "  (空)\n\n"
+				text += "战斗时只能选择1件法宝生效\n"
+			else:
+				for relic_id in GameState.relics_equipped:
+					var relic = ContentRegistry.get_relic(str(relic_id))
+					if not relic.is_empty():
+						text += "  %s\n  %s\n\n" % [
+							str(relic.get("name", "?")),
+							str(relic.get("description", "?"))
+						]
+					else:
+						text += "  %s\n\n" % str(relic_id)
+			if GameState.relics_equipped.size() < GameState.relic_slots:
+				text += "还有空槽位可用\n"
+
+		"pets":
+			# 灵宠tab（暂未实现）
+			text += "── 灵宠 ──\n\n"
+			if GameState.spirit_id.is_empty():
+				text += "  (尚未获得灵宠)\n\n"
+				text += "灵宠可协助战斗\n（此功能暂未开放）\n"
+			else:
+				text += "  当前灵宠: %s\n" % GameState.spirit_id
+				text += "  （灵宠战斗功能暂未开放）\n"
+
+	backpack_content.text = text
+
+
+# --- 商店 ---
+func _open_shop() -> void:
+	shop_panel.visible = true
+	_generate_shop_inventory()
+	_display_shop_items()
+
+
+func _on_shop_close() -> void:
+	shop_panel.visible = false
+	_refresh_map()
+
+
+func _generate_shop_inventory() -> void:
+	shop_inventory.clear()
+
+	# 随机选取2-3个法宝（不含已装备的）
+	var available_relics: Array = []
+	for relic_id in ContentRegistry.relics:
+		if str(relic_id) not in GameState.relics_equipped:
+			available_relics.append(relic_id)
+
+	var relic_count: int = min(2, available_relics.size())
+	for _i in range(relic_count):
+		if available_relics.is_empty():
+			break
+		var idx: int = RNGService.randi_range(0, available_relics.size() - 1)
+		var relic_id: String = str(available_relics[idx])
+		var relic = ContentRegistry.get_relic(relic_id)
+		available_relics.remove_at(idx)
+		shop_inventory.append({
+			"type": "relic", "id": relic_id,
+			"price": relic.get("shop_price", RNGService.randi_range(60, 150)),
+			"name": str(relic.get("name", "?")),
+			"desc": str(relic.get("description", "?"))
+		})
+
+	# 随机选取3-4张功法手牌（不含已在牌组的）
+	var available_cards: Array = []
+	for card_id in ContentRegistry.cards:
+		if str(card_id) not in GameState.deck:
+			var card = ContentRegistry.get_card(str(card_id))
+			if card.get("type", "") in ["ATTACK", "SKILL"]:
+				available_cards.append(card_id)
+
+	var card_count: int = min(3, available_cards.size())
+	for _i in range(card_count):
+		if available_cards.is_empty():
+			break
+		var idx: int = RNGService.randi_range(0, available_cards.size() - 1)
+		var card_id: String = str(available_cards[idx])
+		var card = ContentRegistry.get_card(card_id)
+		available_cards.remove_at(idx)
+		shop_inventory.append({
+			"type": "card", "id": card_id,
+			"price": RNGService.randi_range(30, 80),
+			"name": str(card.get("name", "?")),
+			"desc": str(card.get("description", "?"))
+		})
+
+
+func _display_shop_items() -> void:
+	for child in shop_items_container.get_children():
+		child.queue_free()
+
+	shop_label.text = "🏪 商人\n灵石: %d" % GameState.lingqi
+
+	for item in shop_inventory:
+		var hbox = HBoxContainer.new()
+
+		var info_label = Label.new()
+		var type_icon: String = "📖" if item["type"] == "card" else "🔮"
+		info_label.text = "%s %s (%d灵石)\n  %s" % [type_icon, item["name"], item["price"], item["desc"]]
+		info_label.add_theme_font_size_override("font_size", 13)
+		info_label.add_theme_color_override("font_color", PARCHMENT_INK)
+		info_label.custom_minimum_size = Vector2(250, 45)
+		hbox.add_child(info_label)
+
+		var buy_btn = Button.new()
+		buy_btn.text = "购买"
+		buy_btn.custom_minimum_size = Vector2(70, 35)
+		buy_btn.add_theme_font_size_override("font_size", 14)
+		buy_btn.add_theme_color_override("font_color", PARCHMENT_INK)
+		UITheme.style_as_primary(buy_btn)
+		if GameState.lingqi < item["price"]:
+			buy_btn.disabled = true
+		buy_btn.pressed.connect(_on_buy_item.bind(item))
+		hbox.add_child(buy_btn)
+
+		shop_items_container.add_child(hbox)
+
+
+func _on_buy_item(item: Dictionary) -> void:
+	var price: int = item.get("price", 0)
+	if GameState.lingqi < price:
+		return
+
+	GameState.lingqi -= price
+
+	match item.get("type", ""):
+		"relic":
+			var relic_id: String = str(item.get("id", ""))
+			if GameState.relics_equipped.size() < GameState.relic_slots:
+				GameState.relics_equipped.append(relic_id)
+				# 应用法宝效果：ADD_MAX_HP类立即生效
+				var relic = ContentRegistry.get_relic(relic_id)
+				for eff in relic.get("passive_effects", []):
+					if eff.get("kind") == "ADD_MAX_HP":
+						GameState.max_hp += eff.get("amount", 0)
+						GameState.hp += eff.get("amount", 0)
+				_log_event("购买法宝: %s" % str(item.get("name", "")))
+			else:
+				_log_event("法宝槽位已满（当前最多%d个）" % GameState.relic_slots)
+				GameState.lingqi += price  # 退还
+				return
+		"card":
+			var card_id: String = str(item.get("id", ""))
+			GameState.add_card_to_deck(card_id)
+			_log_event("购买功法: %s（已加入手牌）" % str(item.get("name", "")))
+
+	# 从商店列表移除已购物品
+	for i in range(shop_inventory.size()):
+		if shop_inventory[i].get("id", "") == item.get("id", ""):
+			shop_inventory.remove_at(i)
+			break
+
+	SaveService.save_game()
+	_display_shop_items()
+	_update_info_panel()
+
+
+func _update_info_panel() -> void:
+	var realm = ContentRegistry.get_realm(GameState.realm_id)
+	var realm_name: String = "练气"
+	if not realm.is_empty():
+		realm_name = str(realm.get("name", "练气"))
+
+	realm_info.text = "❤ %d/%d\n⚡ 元: %d/回合\n💰 灵石: %d\n🔮 法宝槽: %d/%d" % [
+		GameState.hp, GameState.max_hp,
+		GameState.get_current_mana(),
+		GameState.lingqi,
+		GameState.relics_equipped.size(), GameState.relic_slots
+	]
+
+
 func _check_story_event() -> String:
 	var battles = GameState.total_battles
 	var played = GameState.variables.get("played_events", [])
-	
+
 	for event_id in ContentRegistry.events:
-		if event_id == "intro":
-			continue
-		if event_id == "pre_breakthrough":
-			continue
+		if event_id == "intro": continue
+		if event_id == "pre_breakthrough": continue
 		var event = ContentRegistry.events[event_id]
 		if event.get("repeatable", false) == false and event_id in played:
 			continue
@@ -375,87 +1009,5 @@ func _check_story_event() -> String:
 	return ""
 
 
-## 执行突破逻辑
-func _do_breakthrough() -> void:
-	var realm = ContentRegistry.get_realm(GameState.realm_id)
-	var bt_lingqi = realm.get("breakthrough_lingqi", 50)
-	
-	# 计算可用的加成
-	var bonus_rate: float = 0.0
-	
-	# 破障丹加成
-	for i in range(GameState.elixirs.size()):
-		var e = GameState.elixirs[i]
-		if e.get("id") == "pozhangedan" and e.get("count", 0) > 0:
-			bonus_rate += 0.2
-			GameState.remove_elixir("pozhangedan")
-			_log_event("使用破障丹，冲击成功率 +20%")
-			break
-	
-	# 投入灵气加成（每20灵气+15%，上限+30%）
-	var remaining_lingqi: int = GameState.lingqi - bt_lingqi
-	var lingqi_for_bt: int = min(remaining_lingqi, 40)
-	var lingqi_bonus: float = lingqi_for_bt / 20.0 * 0.15
-	lingqi_bonus = min(lingqi_bonus, 0.3)
-	if lingqi_for_bt > 0:
-		GameState.lingqi -= lingqi_for_bt
-		bonus_rate += lingqi_bonus
-		_log_event("投入 %d 灵气，冲击成功率 +%.0f%%" % [lingqi_for_bt, lingqi_bonus * 100])
-	
-	# 法宝损耗加成（每件+10%）
-	var relic_count = GameState.relics_equipped.size()
-	if relic_count > 0:
-		bonus_rate += relic_count * 0.1
-		_log_event("法宝共鸣加持，冲击成功率 +%.0f%%" % [relic_count * 10])
-	
-	GameState.lingqi -= bt_lingqi
-	var base_rate = GameState.get_breakthrough_rate()
-	var final_rate = min(base_rate + bonus_rate, 0.8)
-	
-	_log_event("突破判定：基础 %.0f%% + 加成 %.0f%% = %.0f%%" % [base_rate * 100, bonus_rate * 100, final_rate * 100])
-	
-	if RNGService.chance(final_rate):
-		EventBus.breakthrough_succeeded.emit()
-		# 检查突破成功剧情
-		if ContentRegistry.events.has("post_breakthrough_ok"):
-			GameState.variables["breakthrough_result"] = "success"
-			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-		else:
-			get_tree().change_scene_to_file("res://scenes/BreakthroughScene.tscn")
-	else:
-		EventBus.breakthrough_failed.emit()
-		GameState.hp -= 10
-		GameState.hp = max(1, GameState.hp)
-		GameState.debuffs.append({"id": "xin_shang", "stacks": 1})
-		# 检查突破失败剧情
-		if ContentRegistry.events.has("post_breakthrough_fail"):
-			GameState.variables["breakthrough_result"] = "fail"
-			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-		else:
-			SaveService.save_game()
-			_advance_layer()
-
-
-func _update_info_panel() -> void:
-	var realm = ContentRegistry.get_realm(GameState.realm_id)
-	var realm_name = realm.get("name", "练气") if not realm.is_empty() else "练气"
-	
-	realm_info.text = "%s 第%d层\n\nHP: %d/%d\n灵气: %d" % [
-		realm_name, GameState.realm_layer, GameState.hp, GameState.max_hp, GameState.lingqi
-	]
-	
-	var tech_text = "功法:\n"
-	for tech_data in GameState.techniques:
-		var tech = ContentRegistry.get_technique(tech_data.get("id", ""))
-		if not tech.is_empty():
-			tech_text += "%s L%d\n" % [tech.get("name", tech_data.get("id", "?")), tech_data.get("level", 0)]
-		else:
-			tech_text += "%s L%d\n" % [tech_data.get("id", "?"), tech_data.get("level", 0)]
-	tech_info.text = tech_text
-
-
 func _log_event(text: String) -> void:
 	print("[WorldMap] %s" % text)
-	# Show as toast on screen
-	if not detail_label.text.is_empty():
-		detail_label.text += "\n" + text

@@ -5,6 +5,7 @@
   "max_hp": 65,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/qianniansheyao.png",
+  "icon": "res://assets/art/enemy/icon_qianniansheyao.png",
   "bg": "res://assets/art/bg/snake_cave.png",
   "intents": [
     {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "蛇尾横扫 12"},

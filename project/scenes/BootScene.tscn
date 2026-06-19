@@ -1,9 +1,7 @@
-[gd_scene load_steps=4 format=3 uid="uid://boot"]
+[gd_scene load_steps=3 format=3 uid="uid://boot"]
 
 [ext_resource type="Script" path="res://scripts/boot_screen.gd" id="1_boot"]
-[ext_resource type="Texture2D" path="res://assets/art/cover/cover_background.png" id="2_bg"]
-[ext_resource type="Texture2D" path="res://assets/art/cover/cover_logo.png" id="4_logo"]
-[ext_resource type="Texture2D" path="res://assets/art/cover/cover_slogan.png" id="5_slogan"]
+[ext_resource type="Texture2D" path="res://assets/art/cover/cover_background_new.png" id="2_bg"]
 
 [node name="BootScene" type="Control"]
 layout_mode = 3
@@ -32,108 +30,27 @@ expand_mode = 1
 stretch_mode = 6
 texture = ExtResource("2_bg")
 
-
-
-[node name="LogoTexture" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 80.0
-offset_top = 60.0
-offset_right = 420.0
-offset_bottom = 200.0
-expand_mode = 1
-stretch_mode = 5
-texture = ExtResource("4_logo")
-
-[node name="TitleLabel" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 80.0
-offset_top = 210.0
-offset_right = 420.0
-offset_bottom = 290.0
-horizontal_alignment = 0
-vertical_alignment = 1
-text = "一 世 仙"
-
-[node name="SloganTexture" type="TextureRect" parent="."]
-layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 60.0
-offset_top = 300.0
-offset_right = 440.0
-offset_bottom = 370.0
-expand_mode = 1
-stretch_mode = 5
-texture = ExtResource("5_slogan")
-
-[node name="SubtitleLabel" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 60.0
-offset_top = 380.0
-offset_right = 440.0
-offset_bottom = 415.0
-horizontal_alignment = 0
-text = "此生修，此世尽。一人一剑，一世成仙。"
-
 [node name="MenuContainer" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.33
-anchor_right = 0.0
-anchor_bottom = 0.33
-offset_left = 80.0
-offset_top = 0.0
-offset_right = 360.0
-offset_bottom = 240.0
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -160.0
+offset_top = -220.0
+offset_right = 160.0
+offset_bottom = -40.0
+grow_horizontal = 2
 grow_vertical = 0
-theme_override_constants/separation = 36
+theme_override_constants/separation = 30
 
 [node name="NewGameBtn" type="Button" parent="MenuContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(280, 64)
+custom_minimum_size = Vector2(320, 70)
 text = "开始修仙"
-
-[node name="ContinueBtn" type="Button" parent="MenuContainer"]
-layout_mode = 2
-custom_minimum_size = Vector2(280, 64)
-text = "继续修仙"
 
 [node name="QuitBtn" type="Button" parent="MenuContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(280, 64)
-text = "退出"
-
-[node name="VersionLabel" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -200.0
-offset_top = -40.0
-offset_right = -20.0
-offset_bottom = -15.0
-grow_horizontal = 0
-grow_vertical = 0
-horizontal_alignment = 2
-text = "MVP Demo v0.1"
+custom_minimum_size = Vector2(320, 70)
+text = "退出游戏"

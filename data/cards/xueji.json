@@ -1,0 +1,14 @@
+{
+  "id": "xueji",
+  "name": "血祭",
+  "type": "SPELL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 0,
+  "description": "减少2点生命值，抽取4张手牌",
+  "effects": [
+    {"kind": "SELF_DAMAGE", "amount": 2, "target": "SELF"},
+    {"kind": "DRAW", "amount": 4, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/xueji.png"
+}

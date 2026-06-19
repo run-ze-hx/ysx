@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bhfsb0ig5qibc"]
 
-[ext_resource type="Script" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
+[ext_resource type="Script" uid="uid://divopwk557kgu" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
 
-[node name="BattleScene" type="Control"]
+[node name="BattleScene" type="Control" unique_id=1700263154]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,98 +11,65 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_battle")
 
-[node name="Background" type="TextureRect" parent="."]
+[node name="Background" type="TextureRect" parent="." unique_id=935601805]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-stretch_mode = 0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="TurnLabel" type="Label" parent="."]
+[node name="TurnLabel" type="Label" parent="." unique_id=1858544571]
 layout_mode = 1
-anchors_preset = 0
 offset_left = 470.0
 offset_top = 8.0
 offset_right = 810.0
 offset_bottom = 38.0
-horizontal_alignment = 1
 text = "回合: 1"
+horizontal_alignment = 1
 
-[node name="BattleArea" type="Control" parent="."]
+[node name="BattleArea" type="Control" parent="." unique_id=51394002]
 layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.28
+anchor_top = 0.2
 anchor_right = 1.0
-anchor_bottom = 0.68
+anchor_bottom = 0.62
 
-[node name="PlayerSection" type="Control" parent="BattleArea"]
+[node name="PlayerSection" type="Control" parent="BattleArea" unique_id=1137644850]
 layout_mode = 1
-anchors_preset = 0
 anchor_left = 0.05
-anchor_top = 0.0
 anchor_right = 0.45
 anchor_bottom = 1.0
 
-[node name="PlayerSprite" type="TextureRect" parent="BattleArea/PlayerSection"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -120.0
-offset_top = -100.0
-offset_right = 120.0
-offset_bottom = 100.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 5
-color = Color(0.2, 0.3, 0.5, 1)
+[node name="PlayerSprite" type="AnimatedSprite2D" parent="BattleArea/PlayerSection" unique_id=1254603896]
+position = Vector2(240, 100)
+scale = Vector2(0.8, 0.8)
+flip_h = true
 
-[node name="EnemySection" type="Control" parent="BattleArea"]
+[node name="EnemySection" type="Control" parent="BattleArea" unique_id=562860612]
 layout_mode = 1
-anchors_preset = 0
 anchor_left = 0.55
-anchor_top = 0.0
 anchor_right = 0.95
 anchor_bottom = 1.0
 
-[node name="EnemySprite" type="TextureRect" parent="BattleArea/EnemySection"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -120.0
-offset_top = -100.0
-offset_right = 120.0
-offset_bottom = 100.0
-grow_horizontal = 2
-grow_vertical = 2
-expand_mode = 1
-stretch_mode = 5
-color = Color(0.3, 0.2, 0.4, 1)
+[node name="EnemySprite" type="AnimatedSprite2D" parent="BattleArea/EnemySection" unique_id=232471951]
+position = Vector2(200, 100)
+scale = Vector2(0.5, 0.5)
 
-[node name="CardArea" type="Control" parent="."]
+[node name="CardArea" type="Control" parent="." unique_id=486107731]
 layout_mode = 1
-anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.72
+anchor_top = 0.62
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="PlayerInfoPanel" type="Panel" parent="CardArea"]
+[node name="PlayerInfoPanel" type="Panel" parent="CardArea" unique_id=1241798574]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.02
 anchor_top = 0.02
 anchor_right = 0.16
 anchor_bottom = 0.25
 
-[node name="PlayerManaLabel" type="Label" parent="CardArea/PlayerInfoPanel"]
+[node name="PlayerManaLabel" type="Label" parent="CardArea/PlayerInfoPanel" unique_id=1198240326]
 layout_mode = 1
 offset_left = 8.0
 offset_top = 8.0
@@ -110,7 +77,7 @@ offset_right = 200.0
 offset_bottom = 35.0
 text = "真元: 3/3"
 
-[node name="PlayerBlockLabel" type="Label" parent="CardArea/PlayerInfoPanel"]
+[node name="PlayerBlockLabel" type="Label" parent="CardArea/PlayerInfoPanel" unique_id=620963936]
 layout_mode = 1
 offset_left = 8.0
 offset_top = 38.0
@@ -118,54 +85,54 @@ offset_right = 200.0
 offset_bottom = 65.0
 text = "护盾: 0"
 
-[node name="DrawPileLabel" type="Label" parent="CardArea"]
+[node name="DrawPileLabel" type="Label" parent="CardArea" unique_id=85891490]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.02
 anchor_top = 0.28
 anchor_right = 0.16
 anchor_bottom = 0.38
 text = "抽牌堆: 10"
 
-[node name="DiscardPileLabel" type="Label" parent="CardArea"]
+[node name="DiscardPileLabel" type="Label" parent="CardArea" unique_id=508066277]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.02
-anchor_top = 0.40
+anchor_top = 0.4
 anchor_right = 0.16
-anchor_bottom = 0.50
+anchor_bottom = 0.5
 text = "弃牌堆: 0"
 
-[node name="HandContainer" type="HBoxContainer" parent="CardArea"]
+[node name="HandContainer" type="HBoxContainer" parent="CardArea" unique_id=489625169]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.18
 anchor_top = 0.02
 anchor_right = 0.82
 anchor_bottom = 0.95
 alignment = 1
 
-[node name="EndTurnButton" type="Button" parent="CardArea"]
+[node name="EndTurnButton" type="Button" parent="CardArea" unique_id=475369233]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.84
 anchor_top = 0.02
 anchor_right = 0.98
 anchor_bottom = 0.12
 text = "结束回合"
 
-[node name="ElixirButton" type="Button" parent="CardArea"]
+[node name="ElixirButton" type="Button" parent="CardArea" unique_id=513171148]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.84
 anchor_top = 0.14
 anchor_right = 0.98
 anchor_bottom = 0.24
 text = "使用灵药"
 
-[node name="BattleLog" type="RichTextLabel" parent="CardArea"]
+[node name="BattleLog" type="RichTextLabel" parent="CardArea" unique_id=1987104704]
 layout_mode = 1
-anchors_preset = 0
+anchors_preset = -1
 anchor_left = 0.84
 anchor_top = 0.28
 anchor_right = 0.98
@@ -173,7 +140,7 @@ anchor_bottom = 0.95
 bbcode_enabled = true
 text = "战斗开始！"
 
-[node name="ResultPanel" type="Panel" parent="."]
+[node name="ResultPanel" type="Panel" parent="." unique_id=1060243617]
 visible = false
 layout_mode = 1
 anchors_preset = 8
@@ -185,8 +152,10 @@ offset_left = -250.0
 offset_top = -180.0
 offset_right = 250.0
 offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="ResultTitle" type="Label" parent="ResultPanel"]
+[node name="ResultTitle" type="Label" parent="ResultPanel" unique_id=1037849255]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -194,10 +163,10 @@ anchor_right = 0.5
 offset_top = 25.0
 offset_bottom = 75.0
 grow_horizontal = 2
-horizontal_alignment = 1
 text = "战斗胜利！"
+horizontal_alignment = 1
 
-[node name="ResultDetails" type="Label" parent="ResultPanel"]
+[node name="ResultDetails" type="Label" parent="ResultPanel" unique_id=13435860]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -205,10 +174,10 @@ anchor_right = 0.5
 offset_top = 85.0
 offset_bottom = 220.0
 grow_horizontal = 2
-horizontal_alignment = 1
 text = "获得灵气: 10"
+horizontal_alignment = 1
 
-[node name="ContinueBtn" type="Button" parent="ResultPanel"]
+[node name="ContinueBtn" type="Button" parent="ResultPanel" unique_id=768051531]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5

@@ -10,6 +10,11 @@ var is_dead: bool = false
 var next_enemy_id: String = ""
 var next_node_type: String = ""
 
+# -- 地图 --
+var map_data: Dictionary = {}
+var map_position: String = ""
+var locked_nodes: Array[String] = []
+
 # -- 境界 --
 var realm_id: String = "qi_1"
 var realm_layer: int = 1
@@ -19,15 +24,17 @@ var total_battles: int = 0
 var hp: int = 30
 var max_hp: int = 30
 var lingqi: int = 0
+var mana_bonus: int = 0  # 每回合额外真元加成
 
 # -- 牌组 --
 var deck: Array[String] = []
 
 # -- 装备 --
-var relics_equipped: Array[String] = []  # 上限3
+var relics_equipped: Array[String] = []  # 上限1（初始），可通过奖励扩展
 
 # -- 灵宠 --
 var spirit_id: String = ""
+var relic_slots: int = 1  # 法宝槽位（初始1个）
 
 # -- 功法 --
 var techniques: Array[Dictionary] = []
@@ -74,7 +81,11 @@ func new_game(new_seed: int = -1) -> void:
 	]
 	spirit_id = ""
 	relics_equipped = []
+	relic_slots = 1
 	visited_nodes = []
+	locked_nodes = []
+	map_data = {}
+	map_position = ""
 	is_dead = false
 	variables = {}
 	print("[GameState] 新游戏已初始化，种子: %d" % seed_value)
@@ -89,8 +100,10 @@ func reset() -> void:
 	hp = 30
 	max_hp = 30
 	lingqi = 0
+	mana_bonus = 0
 	deck.clear()
 	relics_equipped.clear()
+	relic_slots = 1
 	spirit_id = ""
 	techniques.clear()
 	elixirs.clear()
@@ -98,13 +111,16 @@ func reset() -> void:
 	variables.clear()
 	current_node_id = ""
 	visited_nodes.clear()
+	locked_nodes.clear()
+	map_data = {}
+	map_position = ""
 	is_dead = false
 	print("[GameState] 状态已重置")
 
 
 ## 获取当前真元（基础3 + 法宝加成 + debuff扣减）
 func get_current_mana() -> int:
-	var mana: int = 3
+	var mana: int = 3 + mana_bonus
 	# 法宝加成
 	for relic_id in relics_equipped:
 		var relic = ContentRegistry.get_relic(relic_id)
@@ -224,8 +240,10 @@ func serialize() -> Dictionary:
 		"hp": hp,
 		"max_hp": max_hp,
 		"lingqi": lingqi,
+		"mana_bonus": mana_bonus,
 		"deck": deck.duplicate(),
 		"relics_equipped": relics_equipped.duplicate(),
+		"relic_slots": relic_slots,
 		"spirit_id": spirit_id,
 		"techniques": techniques.duplicate(true),
 		"elixirs": elixirs.duplicate(true),
@@ -233,6 +251,9 @@ func serialize() -> Dictionary:
 		"variables": variables.duplicate(),
 		"current_node_id": current_node_id,
 		"visited_nodes": visited_nodes.duplicate(),
+		"map_data": map_data.duplicate(true),
+		"map_position": map_position,
+		"locked_nodes": locked_nodes.duplicate(),
 	}
 
 
@@ -245,8 +266,10 @@ func deserialize(data: Dictionary) -> void:
 	hp = data.get("hp", 30)
 	max_hp = data.get("max_hp", 30)
 	lingqi = data.get("lingqi", 0)
+	mana_bonus = data.get("mana_bonus", 0)
 	deck.assign(data.get("deck", []))
 	relics_equipped.assign(data.get("relics_equipped", []))
+	relic_slots = data.get("relic_slots", 1)
 	spirit_id = data.get("spirit_id", "")
 	techniques.assign(data.get("techniques", []))
 	elixirs.assign(data.get("elixirs", []))
@@ -254,4 +277,7 @@ func deserialize(data: Dictionary) -> void:
 	variables = data.get("variables", {})
 	current_node_id = data.get("current_node_id", "")
 	visited_nodes.assign(data.get("visited_nodes", []))
+	map_data = data.get("map_data", {})
+	map_position = data.get("map_position", "")
+	locked_nodes.assign(data.get("locked_nodes", []))
 	is_dead = false

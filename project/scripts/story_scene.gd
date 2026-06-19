@@ -2,7 +2,7 @@ extends Control
 ## 叙事场景 - 支持进度触发 + 分支选择
 
 @onready var background: ColorRect = $Background
-@onready var character_portrait: TextureRect = $CharacterPortrait
+@onready var bg_texture: TextureRect = $BgTexture
 @onready var speaker_label: Label = $SpeakerLabel
 @onready var text_label: RichTextLabel = $TextLabel
 @onready var choices_container: VBoxContainer = $ChoicesContainer
@@ -23,11 +23,12 @@ var forced_event_id: String = ""
 
 func _ready() -> void:
 	_setup_ui()
-	# 检查是否从世界地图传入强制事件ID
+	# 检查是否从外部场景传入强制事件ID
 	if GameState.variables.has("force_story_event"):
 		forced_event_id = GameState.variables.get("force_story_event", "")
 		GameState.variables.erase("force_story_event")
 	_start_event()
+
 
 
 func _setup_ui() -> void:
@@ -158,11 +159,14 @@ func _show_frame() -> void:
 	# 优先处理bg字段（剧情JSON中的背景路径）
 	if bg_path is String and bg_path.begins_with("art/"):
 		bg_color = _get_bg_color_from_path(bg_path)
+		_load_bg_texture(bg_path)
 	# 然后处理bg_color字段
 	elif bg_color == null or (bg_color is Dictionary and bg_color.is_empty()):
 		bg_color = Color(0.04, 0.06, 0.1, 1)
+		bg_texture.texture = load("res://assets/art/bg/story_dialogue_bg.png")
 	elif bg_color is String and bg_color.begins_with("art/"):
 		bg_color = _get_bg_color_from_path(bg_color)
+		_load_bg_texture(bg_color)
 	elif bg_color is Dictionary:
 		bg_color = Color(bg_color.get("r", 0.04), bg_color.get("g", 0.06), bg_color.get("b", 0.1), bg_color.get("a", 1.0))
 	
@@ -174,28 +178,6 @@ func _show_frame() -> void:
 	else:
 		speaker_label.text = speaker
 	
-	# 根据说话人控制修仙女子立绘显示
-	var show_character: bool = false
-	if speaker.is_empty() or speaker == "旁白":
-		show_character = true
-	elif speaker == "你" or speaker == "主角" or speaker == "小友":
-		show_character = true
-	elif speaker == "老者" or speaker == "师父" or speaker == "长老":
-		show_character = false  # 对方说话时隐藏主角立绘
-	else:
-		show_character = false
-	
-	if show_character:
-		# 淡入立绘
-		character_portrait.visible = true
-		var tween = create_tween()
-		tween.tween_property(character_portrait, "modulate:a", 0.85, 0.4).set_trans(Tween.TRANS_LINEAR)
-	else:
-		# 淡出立绘
-		var tween = create_tween()
-		tween.tween_property(character_portrait, "modulate:a", 0.0, 0.3).set_trans(Tween.TRANS_LINEAR)
-		tween.tween_callback(func(): character_portrait.visible = false)
-	
 	# 开始打字机效果
 	full_text = text
 	char_index = 0
@@ -204,6 +186,38 @@ func _show_frame() -> void:
 	type_timer = 0.0
 	continue_hint.visible = false
 	choices_container.visible = false
+
+
+## 根据背景路径加载对应的背景纹理
+func _load_bg_texture(path: String) -> void:
+	# 将剧情JSON中的逻辑背景名映射到实际纹理文件
+	var bg_mapping = {
+		"qingyun_hall": "res://assets/art/bg/story_sect_interior.png",
+		"qingyun_courtyard": "res://assets/art/bg/story_sect_interior.png",
+		"qingyun_gate": "res://assets/art/bg/story_sect_interior.png",
+		"mountain_path_night": "res://assets/art/bg/story_mountain_night.png",
+		"mountain_path": "res://assets/art/bg/story_mountain_night.png",
+		"cliff_edge": "res://assets/art/bg/story_mountain_night.png",
+		"wild_cave": "res://assets/art/bg/story_dialogue_bg.png",
+		"dark_clearing": "res://assets/art/bg/story_dialogue_bg.png",
+		"dark_sky": "res://assets/art/bg/story_dialogue_bg.png",
+		"meditation_chamber": "res://assets/art/bg/story_sect_interior.png",
+		"breakthrough_success": "res://assets/art/bg/story_sect_interior.png",
+		"breakthrough_fail": "res://assets/art/bg/story_dialogue_bg.png",
+	}
+	
+	# 从路径中提取逻辑名（如 art/bg/qingyun_hall → qingyun_hall）
+	var logical_name = path.replace("art/bg/", "")
+	if bg_mapping.has(logical_name):
+		var tex = load(bg_mapping[logical_name]) as Texture2D
+		if tex:
+			bg_texture.texture = tex
+			return
+	
+	# 默认使用通用背景
+	var default_tex = load("res://assets/art/bg/story_dialogue_bg.png") as Texture2D
+	if default_tex:
+		bg_texture.texture = default_tex
 
 
 ## 根据背景路径生成一个有氛围感的颜色
@@ -346,6 +360,18 @@ func _end_event() -> void:
 	SaveService.save_game()
 	
 	var event_id = current_event.get("id", "")
+	
+	# 检查是否有指定跳转目标（如：intro → reward）
+	if GameState.variables.has("after_story_goto"):
+		var goto: String = GameState.variables.get("after_story_goto", "")
+		GameState.variables.erase("after_story_goto")
+		match goto:
+			"reward":
+				get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
+				return
+			"map":
+				get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
+				return
 	
 	# 冲突瓶颈剧情播放后，执行突破判定
 	if event_id == "pre_breakthrough":

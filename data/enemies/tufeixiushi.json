@@ -5,7 +5,8 @@
   "max_hp": 34,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/tufeixiushi.png",
-  "bg": "res://assets/art/bg/wild_path.png",
+  "icon": "res://assets/art/enemy/icon_tufeixiushi.png",
+  "bg": "res://assets/art/bg/mountain_forest.png",
   "intents": [
     {"kind": "ATTACK", "amount": 6, "target": "PLAYER", "display": "短刀突刺 6"},
     {"kind": "BUFF", "amount": 3, "target": "SELF", "display": "蓄力强化 +3力量"},

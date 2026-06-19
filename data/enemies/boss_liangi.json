@@ -5,6 +5,7 @@
   "max_hp": 80,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/boss_liangi.png",
+  "icon": "res://assets/art/enemy/icon_boss_liangi.png",
   "bg": "res://assets/art/bg/breakthrough_storm.png",
   "intents": [
     {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "灵气冲击 12"},

@@ -4,13 +4,13 @@ extends Control
 
 # -- UI引用（场景中静态节点） --
 @onready var turn_label: Label = $TurnLabel
-@onready var player_sprite: TextureRect = $BattleArea/PlayerSection/PlayerSprite
+@onready var player_sprite: AnimatedSprite2D = $BattleArea/PlayerSection/PlayerSprite
 @onready var player_mana_label: Label = $CardArea/PlayerInfoPanel/PlayerManaLabel
 @onready var player_block_label: Label = $CardArea/PlayerInfoPanel/PlayerBlockLabel
 @onready var draw_pile_label: Label = $CardArea/DrawPileLabel
 @onready var discard_pile_label: Label = $CardArea/DiscardPileLabel
 @onready var background_rect: TextureRect = $Background
-@onready var enemy_sprite: TextureRect = $BattleArea/EnemySection/EnemySprite
+@onready var enemy_sprite: AnimatedSprite2D = $BattleArea/EnemySection/EnemySprite
 @onready var hand_container: HBoxContainer = $CardArea/HandContainer
 @onready var end_turn_btn: Button = $CardArea/EndTurnButton
 @onready var battle_log: RichTextLabel = $CardArea/BattleLog
@@ -201,20 +201,24 @@ func _position_dynamic_ui() -> void:
 	if not player_hp_bar or not enemy_hp_bar:
 		return
 
-	# 主角中心点（global坐标）
-	var p_center = player_sprite.global_position + player_sprite.size * 0.5
-	# 敌人中心点
-	var e_center = enemy_sprite.global_position + enemy_sprite.size * 0.5
+	# AnimatedSprite2D 定位：用 player_section / enemy_section 的中心点
+	var p_section_rect: Rect2 = player_section.get_global_rect()
+	var p_center = p_section_rect.position + p_section_rect.size * 0.5
+	var e_section_rect: Rect2 = enemy_section.get_global_rect()
+	var e_center = e_section_rect.position + e_section_rect.size * 0.5
 
-	# HP条统一Y：取两个角色中心点上方统一位置（距中心点顶部偏移10px）
+	# 角色可视高度（估算为屏幕1/3区域高度的0.6）
+	var sprite_h: float = get_viewport_rect().size.y * MAX_SPRITE_H_RATIO * 0.6
 	var hp_bar_h: float = 16.0
-	var hp_offset_y: float = 10.0  # HP条在角色顶部上方偏移
-
-	# 主角HP条（中心对齐到主角中心X）
+	var hp_offset_y: float = 10.0  # HP条在角色底部下方偏移
 	var p_bar_w: float = 140.0
+
+	# ===== 血条放在角色正下方 =====
+
+	# 主角HP条（中心对齐到主角中心X，放在角色底部下方）
 	player_hp_bar.global_position = Vector2(
 		p_center.x - p_bar_w * 0.5,
-		p_center.y - player_sprite.size.y * 0.5 - hp_bar_h - hp_offset_y
+		p_center.y + sprite_h * 0.5 + hp_offset_y
 	)
 	player_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
 
@@ -225,16 +229,16 @@ func _position_dynamic_ui() -> void:
 	)
 	player_hp_text.size = Vector2(60, hp_bar_h + 4)
 
-	# 主角状态图标栏（HP条上方再偏移5px）
+	# 主角状态图标栏（HP条下方再偏移5px）
 	player_status_icons.global_position = Vector2(
 		p_center.x - 50,
-		player_hp_bar.global_position.y - STATUS_ICON_SIZE - 5
+		player_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# 敌人HP条（中心对齐到敌人中心X）
+	# 敌人HP条（中心对齐到敌人中心X，放在角色底部下方）
 	enemy_hp_bar.global_position = Vector2(
 		e_center.x - p_bar_w * 0.5,
-		e_center.y - enemy_sprite.size.y * 0.5 - hp_bar_h - hp_offset_y
+		e_center.y + sprite_h * 0.5 + hp_offset_y
 	)
 	enemy_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
 
@@ -245,23 +249,22 @@ func _position_dynamic_ui() -> void:
 	)
 	enemy_hp_text.size = Vector2(60, hp_bar_h + 4)
 
-	# 敌人名称（HP条左侧上方）
+	# 敌人名称（HP条上方20px）
 	enemy_name_label.global_position = Vector2(
 		enemy_hp_bar.global_position.x,
 		enemy_hp_bar.global_position.y - 20
 	)
 	enemy_name_label.size = Vector2(120, 18)
 
-	# 敌人状态图标栏（HP条上方再偏移5px）
+	# 敌人状态图标栏（HP条下方再偏移5px）
 	enemy_status_icons.global_position = Vector2(
 		e_center.x - 50,
-		enemy_hp_bar.global_position.y - STATUS_ICON_SIZE - 5
+		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
 
 func _ready() -> void:
 	_connect_signals()
-	_setup_font_sizes()
 	result_panel.visible = false
 
 	# 卡牌叠放效果：负间距让卡牌重叠，底端对齐
@@ -269,6 +272,9 @@ func _ready() -> void:
 
 	# 动态创建HP条+状态图标栏（在BattleArea层，不跟随角色锚点）
 	_create_dynamic_ui()
+
+	# 动态UI创建完成后才能设置字体大小（player_hp_text等在_create_dynamic_ui中创建）
+	_setup_font_sizes()
 
 	# 停止封面BGM
 	AudioManager.stop_bgm()
@@ -279,10 +285,12 @@ func _ready() -> void:
 	# 加载主角立绘占位（暂用封面角色图，后续替换为专门的主角立绘）
 	_load_player_sprite()
 
-	# 从全局状态获取敌人ID并启动战斗
+	# 从全局状态获取敌人ID和节点类型并启动战斗
 	if GameState.next_enemy_id != "":
+		current_battle_node_type = GameState.next_node_type
 		start_battle(GameState.next_enemy_id)
 		GameState.next_enemy_id = ""
+		GameState.next_node_type = ""
 
 
 func _setup_font_sizes() -> void:
@@ -299,33 +307,130 @@ func _setup_font_sizes() -> void:
 	result_details.add_theme_font_size_override("font_size", 22)
 
 
-## 加载主角立绘占位图
+## 加载主角精灵图（1536×1536精灵图，idle/attack两状态）
+## 精灵图布局：4列×4行，每帧384×384
+## idle: row 2-3（8帧），attack: row 0-1（8帧）
 func _load_player_sprite() -> void:
-	# 暂用封面角色图作为占位，后续需替换为真正的主角立绘
-	var placeholder_path: String = "res://assets/art/cover/xiuxian_nvzi.png"
-	var tex: Texture2D = load(placeholder_path) as Texture2D
-	if tex:
-		player_sprite.texture = tex
-		player_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		player_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		player_sprite.flip_h = true  # 主角朝向敌人（翻转左右）
-		# 限制立绘大小不超过屏幕1/3
-		var vp_h: float = get_viewport_rect().size.y
-		var max_h: float = vp_h * MAX_SPRITE_H_RATIO
-		player_sprite.custom_minimum_size = Vector2(max_h * 0.8, max_h)
+	# 优先使用编辑器中配置的 SpriteFrames
+	if player_sprite.sprite_frames != null and player_sprite.sprite_frames.has_animation("idle"):
+		player_sprite.play("idle")
+		player_sprite.flip_h = true
+		return
+	
+	# 尝试加载1536×1536精灵图（新版）
+	var idle_sheet_path: String = "res://assets/art/player/主角常态精灵图_1536.png"
+	var attack_sheet_path: String = "res://assets/art/player/主角攻击精灵图_1536.png"
+	var idle_tex: Texture2D = load(idle_sheet_path) as Texture2D
+	var attack_tex: Texture2D = load(attack_sheet_path) as Texture2D
+	
+	if idle_tex and attack_tex:
+		# 1536×1536精灵图，4列×4行，每帧384×384
+		var frame_w: int = 384
+		var frame_h: int = 384
+		var cols: int = 4
+		
+		var sf: SpriteFrames = SpriteFrames.new()
+		# idle动画：row 2-3（8帧）
+		sf.add_animation("idle")
+		for row in range(2, 4):
+			for col in range(cols):
+				var at: AtlasTexture = AtlasTexture.new()
+				at.atlas = idle_tex
+				at.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h)
+				sf.add_frame("idle", at)
+		sf.set_animation_speed("idle", 5.0)
+		
+		# attack动画：row 0-1（8帧）
+		sf.add_animation("attack")
+		for row in range(0, 2):
+			for col in range(cols):
+				var at: AtlasTexture = AtlasTexture.new()
+				at.atlas = attack_tex
+				at.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h)
+				sf.add_frame("attack", at)
+		sf.set_animation_speed("attack", 5.0)
+		
+		player_sprite.sprite_frames = sf
+		player_sprite.play("idle")
+		player_sprite.flip_h = true
+	elif idle_tex:
+		# 只有idle精灵图
+		var frame_w: int = 384
+		var cols: int = 4
+		var sf: SpriteFrames = SpriteFrames.new()
+		sf.add_animation("idle")
+		for row in range(2, 4):
+			for col in range(cols):
+				var at: AtlasTexture = AtlasTexture.new()
+				at.atlas = idle_tex
+				at.region = Rect2(col * frame_w, row * frame_h, frame_w, frame_h)
+				sf.add_frame("idle", at)
+		sf.set_animation_speed("idle", 5.0)
+		player_sprite.sprite_frames = sf
+		player_sprite.play("idle")
+		player_sprite.flip_h = true
 	else:
-		# 纯文字占位
-		var placeholder_label = Label.new()
-		placeholder_label.text = "主角"
-		placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		placeholder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		placeholder_label.add_theme_font_size_override("font_size", 28)
-		placeholder_label.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
-		placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-		placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		player_sprite.add_child(placeholder_label)
-	# 立绘加载后重新定位HP条和状态栏
+		# 回退：尝试旧版精灵图
+		var old_idle: String = "res://assets/art/player/主角常态精灵图-removebg-preview.png"
+		var old_attack: String = "res://assets/art/player/主角攻击精灵图-removebg-preview.png"
+		var old_idle_tex: Texture2D = load(old_idle) as Texture2D
+		var old_attack_tex: Texture2D = load(old_attack) as Texture2D
+		if old_idle_tex and old_attack_tex:
+			var sf: SpriteFrames = SpriteFrames.new()
+			# 旧版：2列×2行布局
+			var old_cols: int = 2
+			var old_rows: int = 2
+			# 用AtlasTexture拆帧（估算旧版帧尺寸）
+			var old_w: int = int(old_idle_tex.get_width())
+			var old_h: int = int(old_idle_tex.get_height())
+			var old_fw: int = old_w / old_cols
+			var old_fh: int = old_h / old_rows
+			sf.add_animation("idle")
+			for r in range(old_rows):
+				for c in range(old_cols):
+					var at: AtlasTexture = AtlasTexture.new()
+					at.atlas = old_idle_tex
+					at.region = Rect2(c * old_fw, r * old_fh, old_fw, old_fh)
+					sf.add_frame("idle", at)
+			sf.set_animation_speed("idle", 5.0)
+			sf.add_animation("attack")
+			for r in range(old_rows):
+				for c in range(old_cols):
+					var at: AtlasTexture = AtlasTexture.new()
+					at.atlas = old_attack_tex
+					at.region = Rect2(c * old_fw, r * old_fh, old_fw, old_fh)
+					sf.add_frame("attack", at)
+			sf.set_animation_speed("attack", 5.0)
+			player_sprite.sprite_frames = sf
+			player_sprite.play("idle")
+			player_sprite.flip_h = true
+		else:
+			# 全部加载失败：文字占位
+			var placeholder_label = Label.new()
+			placeholder_label.text = "主角"
+			placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			placeholder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			placeholder_label.add_theme_font_size_override("font_size", 28)
+			placeholder_label.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
+			placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			player_section.add_child(placeholder_label)
+	# 重新定位HP条和状态栏
 	_position_dynamic_ui()
+
+
+## 切换主角动画状态（idle/attack），短暂显示后回到idle
+func _set_player_anim(anim_name: String, duration: float = 0.6) -> void:
+	if player_sprite.sprite_frames == null:
+		return
+	if not player_sprite.sprite_frames.has_animation(anim_name):
+		anim_name = "idle"
+	player_sprite.play(anim_name)
+	# 非idle动画短暂播放后回到idle
+	if anim_name != "idle" and duration > 0:
+		var tween = create_tween()
+		tween.tween_interval(duration)
+		tween.tween_callback(func(): player_sprite.play("idle"))
 
 
 ## 初始化特效层
@@ -353,9 +458,9 @@ func _setup_fx_layer() -> void:
 		"ice":       {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"lightning": {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
 		"normal":    {"hframes": 4, "vframes": 2, "total": 8,  "frame_w": 256, "frame_h": 256},
-		"sprite_fire":      {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
+		"sprite_fire":      {"hframes": 4, "vframes": 5, "total": 20, "frame_w": 256, "frame_h": 192},
 		"sprite_ice":       {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
-		"sprite_lightning": {"hframes": 4, "vframes": 4, "total": 16, "frame_w": 256, "frame_h": 192},
+		"sprite_lightning": {"hframes": 4, "vframes": 3, "total": 12, "frame_w": 256, "frame_h": 192},
 	}
 	for key: String in textures:
 		var tex: Texture2D = load(textures[key])
@@ -408,10 +513,7 @@ func _show_hit_effect(damage_type: String) -> void:
 	sprite.scale = Vector2(display_w / frame_w, display_h / frame_h)
 	sprite.z_index = 100
 
-	var enemy_center = Vector2(
-		enemy_sprite.global_position.x + enemy_sprite.size.x * 0.5,
-		enemy_sprite.global_position.y + enemy_sprite.size.y * 0.5
-	)
+	var enemy_center = enemy_section.get_global_rect().position + enemy_section.get_global_rect().size * 0.5
 	sprite.global_position = enemy_center
 	fx_layer.add_child(sprite)
 
@@ -489,13 +591,15 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	tex_rect.modulate.a = 0.0
 
 	var base_pos: Vector2
+	var e_rect: Rect2 = enemy_section.get_global_rect()
+	var p_rect: Rect2 = player_section.get_global_rect()
 	if target == "enemy":
-		base_pos = enemy_sprite.global_position
-		base_pos.x += enemy_sprite.size.x * 0.5 - 20
+		base_pos = e_rect.position + e_rect.size * 0.5
+		base_pos.x -= 20
 		base_pos.y -= 10
 	else:
-		base_pos = player_sprite.global_position
-		base_pos.x += player_sprite.size.x * 0.5 - 20
+		base_pos = p_rect.position + p_rect.size * 0.5
+		base_pos.x -= 20
 		base_pos.y -= 10
 	tex_rect.global_position = base_pos
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -547,22 +651,31 @@ func start_battle(enemy: String) -> void:
 	enemy_hp = enemy_max_hp
 	enemy_block = 0
 	enemy_statuses = {}
-	enemy_intents = enemy_data.get("intents", [])
+	enemy_intents = enemy_data.get("intents", []).duplicate(true)
 	enemy_ai_type = enemy_data.get("ai", "aggressive")
 	intent_index = 0
 
-	# 加载敌人立绘
+	# 精英倍率：精英战斗 HP×1.5，伤害×1.5
+	if current_battle_node_type == "ELITE":
+		enemy_max_hp = int(enemy_max_hp * 1.5)
+		enemy_hp = enemy_max_hp
+		for intent in enemy_intents:
+			if intent.has("amount"):
+				intent["amount"] = int(intent["amount"] * 1.5)
+		_log("[color=orange]精英战斗！敌人血量和伤害×1.5[/color]")
+
+	# 加载敌人立绘（AnimatedSprite2D方式）
 	var enemy_tex_path: String = enemy_data.get("sprite", "")
 	if enemy_tex_path != "":
 		var tex: Texture2D = load(enemy_tex_path) as Texture2D
 		if tex:
-			enemy_sprite.texture = tex
-			enemy_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			enemy_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			# 限制立绘大小不超过屏幕1/3，与主角立绘一致
-			var vp_h: float = get_viewport_rect().size.y
-			var max_h: float = vp_h * MAX_SPRITE_H_RATIO
-			enemy_sprite.custom_minimum_size = Vector2(max_h * 0.8, max_h)
+			# 为AnimatedSprite2D动态创建SpriteFrames（敌人只有idle一帧）
+			var sf: SpriteFrames = SpriteFrames.new()
+			sf.add_animation("idle")
+			sf.add_frame("idle", tex)
+			sf.set_animation_speed("idle", 5.0)
+			enemy_sprite.sprite_frames = sf
+			enemy_sprite.play("idle")
 		else:
 			push_warning("[BattleScene] 敌人立绘加载失败: %s" % enemy_tex_path)
 			var placeholder_label = Label.new()
@@ -573,7 +686,7 @@ func start_battle(enemy: String) -> void:
 			placeholder_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 			placeholder_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 			placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			enemy_sprite.add_child(placeholder_label)
+			enemy_section.add_child(placeholder_label)
 
 	# 敌人立绘加载后重新定位HP条和状态栏
 	_position_dynamic_ui()
@@ -769,7 +882,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	var info_label = Label.new()
 	info_label.text = "%s\n%d真元 | %s" % [
 		card_data.get("name", "?"),
-		card_data.get("cost", 0),
+		_get_card_cost(card_data),
 		card_data.get("description", "")
 	]
 	info_label.add_theme_font_size_override("font_size", 16)
@@ -817,7 +930,9 @@ func _add_card_to_ui(card_id: String) -> void:
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	_card_base_y[card] = card.position.y
+	# 只在还没有记录时保存基准Y（避免hover中再次触发时保存已偏移的Y）
+	if not _card_base_y.has(card):
+		_card_base_y[card] = card.position.y
 	# 悬停时z_index拉到最高，盖住所有其他卡牌
 	card.z_index = 100
 	var tween = create_tween().set_parallel(true)
@@ -849,7 +964,7 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	if card_data.is_empty():
 		return
 
-	var cost = card_data.get("cost", 0)
+	var cost = _get_card_cost(card_data)
 	if cost > current_mana:
 		_log("[color=red]真元不足！需要 %d，当前 %d[/color]" % [cost, current_mana])
 		AudioManager.play_sfx("mana_fail")
@@ -898,6 +1013,16 @@ func _handle_assault_interrupt() -> void:
 		_update_ui()
 
 
+## 计算卡牌实际真元消耗（考虑火焰亲和等减费效果）
+func _get_card_cost(card_data: Dictionary) -> int:
+	var base_cost: int = card_data.get("cost", 0)
+	var element: String = card_data.get("element", "none")
+	# 火焰亲和：火属性手牌消耗-1（最低0）
+	if element == "fire" and GameState.variables.get("fire_affinity", false):
+		base_cost = max(0, base_cost - 1)
+	return base_cost
+
+
 ## 执行卡牌效果
 func _execute_card_effects(card_data: Dictionary) -> void:
 	var effects = card_data.get("effects", [])
@@ -919,8 +1044,17 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			damage_type = el
 
 	match kind:
+		"SELF_DAMAGE":
+			if target == "SELF":
+				player_hp_battle -= amount
+				_log("  [color=red]自损 %d HP[/color]" % amount)
+				_show_damage_number(amount, "player", "normal")
+				if player_hp_battle <= 0:
+					player_hp_battle = 0
+					_handle_player_defeat()
 		"DAMAGE":
 			if target == "ENEMY":
+				_set_player_anim("attack")
 				var bonus: int = _get_attack_bonus()
 				var total_amount: int = amount + bonus
 				var actual: int = max(0, total_amount - enemy_block)
@@ -935,6 +1069,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_show_damage_number(actual, "enemy", damage_type)
 		"BLOCK":
 			if target == "SELF":
+				_set_player_anim("attack")
 				player_block += amount
 				_log("  获得 [color=blue]%d 护盾[/color]" % amount)
 				EventBus.block_gained.emit("player", amount)
@@ -1267,6 +1402,7 @@ func _execute_enemy_intent() -> void:
 
 	match kind:
 		"ATTACK":
+			_set_player_anim("attack")
 			var enemy_str: int = 0
 			if enemy_statuses.has("strength"):
 				enemy_str = enemy_statuses["strength"].get("stacks", 0)
@@ -1291,6 +1427,7 @@ func _execute_enemy_intent() -> void:
 			_apply_status("ENEMY", "strength", amount)
 			_log("%s [color=yellow]强化 +%d 力量[/color]" % [enemy_data.get("name", "敌人"), amount])
 		"CAST":
+			_set_player_anim("attack")
 			var enemy_str_cast: int = 0
 			if enemy_statuses.has("strength"):
 				enemy_str_cast = enemy_statuses["strength"].get("stacks", 0)
@@ -1324,6 +1461,7 @@ func _on_battle_victory() -> void:
 		return
 	is_player_turn = false
 	end_turn_btn.disabled = true
+	player_sprite.play("idle")  # 胜利保持常态
 	_log("[color=gold]★ 战斗胜利！★[/color]")
 	EventBus.battle_ended.emit(true, enemy_id)
 	AudioManager.play_sfx("victory")
@@ -1384,6 +1522,7 @@ func _on_battle_defeat() -> void:
 		return
 	is_player_turn = false
 	end_turn_btn.disabled = true
+	player_sprite.play("idle")  # 失败保持常态
 	_log("[color=red]✖ 战斗失败！✖[/color]")
 	EventBus.battle_ended.emit(false, enemy_id)
 	AudioManager.play_sfx("defeat")
@@ -1430,17 +1569,23 @@ func _on_continue() -> void:
 	if GameState.is_dead:
 		get_tree().change_scene_to_file("res://scenes/DeathScene.tscn")
 	else:
+		# 非Boss战胜利后，增加战斗计数和灵气奖励
 		if current_battle_node_type != "BOSS":
-			var realm = ContentRegistry.get_realm(GameState.realm_id)
-			var total_layers: int = realm.get("total_layers", 20)
-			GameState.realm_layer = min(GameState.realm_layer + 1, total_layers)
-			EventBus.realm_layer_changed.emit(GameState.realm_layer)
-			SaveService.save_game()
-			var story_evt = _find_progress_story_event()
-			if not story_evt.is_empty():
-				GameState.variables["force_story_event"] = story_evt
-				get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
-				return
+			GameState.total_battles += 1
+			# 敌人掉落灵气
+			var lingqi_drop: int = enemy_data.get("drops", {}).get("lingqi", 5)
+			GameState.lingqi += lingqi_drop
+		SaveService.save_game()
+		# 精英怪胜利后，进入奖励页面
+		if current_battle_node_type == "ELITE":
+			GameState.variables["reward_source"] = "elite"
+			get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
+			return
+		var story_evt = _find_progress_story_event()
+		if not story_evt.is_empty():
+			GameState.variables["force_story_event"] = story_evt
+			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
+			return
 		get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 
 

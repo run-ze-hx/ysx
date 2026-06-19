@@ -5,6 +5,7 @@
   "max_hp": 28,
   "ai": "aggressive",
   "sprite": "res://assets/art/enemy/shanlangyao.png",
+  "icon": "res://assets/art/enemy/icon_shanlangyao.png",
   "bg": "res://assets/art/bg/mountain_forest.png",
   "intents": [
     {"kind": "ATTACK", "amount": 6, "target": "PLAYER", "display": "撕咬 6"},
