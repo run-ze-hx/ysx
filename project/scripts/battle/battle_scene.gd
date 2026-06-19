@@ -272,8 +272,8 @@ func _position_dynamic_ui() -> void:
 		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# === 计算卡牌基准Y（SIZE_SHRINK_END下卡牌底部对齐容器底部=屏幕底部）===
-	card_rest_y = max(0.0, hand_container.size.y - CARD_H)
+	# === 卡牌基准Y：容器高度=CARD_H，卡片填满容器，rest_y=0 ===
+	card_rest_y = 0.0
 
 
 func _ready() -> void:
@@ -316,6 +316,9 @@ func _setup_font_sizes() -> void:
 	UITheme.style_as_small(elixir_btn)
 	elixir_btn.add_theme_font_size_override("font_size", 18)
 	UITheme.style_as_primary(continue_btn)
+	continue_btn.add_theme_color_override("font_color", Color(0.05, 0.15, 0.05))
+	continue_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	continue_btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.15, 0.05))
 	result_title.add_theme_font_size_override("font_size", 36)
 	result_details.add_theme_font_size_override("font_size", 22)
 
@@ -433,7 +436,7 @@ func _load_player_sprite() -> void:
 	_position_dynamic_ui()
 
 
-## 切换主角动画状态（idle/attack），短暂显示后回到idle
+## 切换主角动画状态（idle/attack/defend），短暂显示后回到idle
 ## 动态调整scale使不同动画帧的视觉高度一致（idle帧306px，attack帧166px）
 func _set_player_anim(anim_name: String, duration: float = 0.6) -> void:
 	if player_sprite.sprite_frames == null:
@@ -448,6 +451,9 @@ func _set_player_anim(anim_name: String, duration: float = 0.6) -> void:
 		# attack帧166高 → 需放大到与idle(306*0.8=244.8)相同视觉高度
 		# scale = 244.8 / 166 ≈ 1.476
 		player_sprite.scale = Vector2(1.476, 1.476)
+	elif anim_name == "defend":
+		# defend帧：假设与idle同高306px，使用idle的scale
+		player_sprite.scale = Vector2(0.8, 0.8)
 	else:
 		player_sprite.scale = Vector2(0.8, 0.8)
 
@@ -848,7 +854,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
 	card_root.z_index = card_ui_nodes.size()
-	card_root.size_flags_vertical = Control.SIZE_SHRINK_END
+	card_root.size_flags_vertical = Control.SIZE_FILL
 
 	# 3D立体阴影（偏移右下，营造叠放深度）
 	var card_shadow = Panel.new()
@@ -1131,7 +1137,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 					_log("  [color=orange]火球术威力增长！下次伤害+2[/color]")
 		"BLOCK":
 			if target == "SELF":
-				_set_player_anim("attack")
+				_set_player_anim("defend")
 				player_block += amount
 				_log("  获得 [color=blue]%d 护盾[/color]" % amount)
 				EventBus.block_gained.emit("player", amount)
@@ -1473,7 +1479,11 @@ func _execute_enemy_intent() -> void:
 
 	match kind:
 		"ATTACK":
-			_set_player_anim("attack")
+			# 敌人攻击玩家时，如果玩家有护盾则播放防御动画
+			if player_block > 0:
+				_set_player_anim("defend", 0.8)
+			else:
+				_set_player_anim("idle")
 			var enemy_str: int = 0
 			if enemy_statuses.has("strength"):
 				enemy_str = enemy_statuses["strength"].get("stacks", 0)
@@ -1498,7 +1508,10 @@ func _execute_enemy_intent() -> void:
 			_apply_status("ENEMY", "strength", amount)
 			_log("%s [color=yellow]强化 +%d 力量[/color]" % [enemy_data.get("name", "敌人"), amount])
 		"CAST":
-			_set_player_anim("attack")
+			if player_block > 0:
+				_set_player_anim("defend", 0.8)
+			else:
+				_set_player_anim("idle")
 			var enemy_str_cast: int = 0
 			if enemy_statuses.has("strength"):
 				enemy_str_cast = enemy_statuses["strength"].get("stacks", 0)
