@@ -162,7 +162,7 @@ $:
             # ⚠️ 镜像地址必须用常量，不能用 ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
             # 原因：评委 fork 后变量会解析到评委自己的仓库，但那里没有构建过镜像，启动必定失败
             # 前置条件：原仓库(dadajiangyou/yishixian)的 CNB 制品库必须设为「公有」
-            launch: docker run -d -p 8686:8080 -e PORT=8080 --restart unless-stopped docker.cnb.cool/dadajiangyou/yishixian:latest python /app/serve.py
+            launch: docker pull docker.cnb.cool/dadajiangyou/yishixian:latest && docker run -d -p 8686:8080 -e PORT=8080 --restart unless-stopped docker.cnb.cool/dadajiangyou/yishixian:latest python /app/serve.py
             keepAliveTimeout: 3600000
             daemon: true
 

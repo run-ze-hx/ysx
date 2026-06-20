@@ -8,6 +8,7 @@ extends Control
 func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
+	_show_build_tag()
 	AudioManager.start_ambient_bell()
 
 
@@ -16,6 +17,17 @@ func _setup_ui() -> void:
 	new_game_btn.add_theme_font_size_override("font_size", 32)
 	UITheme.style_as_danger(quit_btn)
 	quit_btn.add_theme_font_size_override("font_size", 32)
+
+
+func _show_build_tag() -> void:
+	# 屏幕左下角显示构建版本，用于肉眼判断部署是否更新
+	var label := Label.new()
+	label.name = "BuildTagLabel"
+	label.text = "BUILD: " + ContentRegistry.BUILD_TAG
+	label.position = Vector2(12, 60)
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	label.add_theme_font_size_override("font_size", 16)
+	add_child(label)
 
 
 func _connect_signals() -> void:
