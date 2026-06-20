@@ -38,4 +38,5 @@ func _show_message() -> void:
 func _on_back() -> void:
 	GameState.reset()
 	SaveService.delete_save()
+	AudioManager.stop_bgm()
 	get_tree().change_scene_to_file("res://scenes/BootScene.tscn")

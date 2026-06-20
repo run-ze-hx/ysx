@@ -127,9 +127,9 @@ text = "节点详情"
 [node name="EnterBtn" type="Button" parent="NodeDetailPanel"]
 layout_mode = 1
 offset_left = 90.0
-offset_top = 305.0
+offset_top = 287.0
 offset_right = 250.0
-offset_bottom = 350.0
+offset_bottom = 332.0
 text = "进入"
 
 [node name="BackpackPanel" type="Panel" parent="."]
@@ -159,9 +159,9 @@ text = "背包内容"
 [node name="BackpackCloseBtn" type="Button" parent="BackpackPanel"]
 layout_mode = 1
 offset_left = 460.0
-offset_top = 500.0
+offset_top = 470.0
 offset_right = 620.0
-offset_bottom = 530.0
+offset_bottom = 500.0
 text = "关闭"
 
 [node name="ShopPanel" type="Panel" parent="."]
@@ -222,8 +222,8 @@ theme_override_constants/separation = 10
 
 [node name="RelicEquipCloseBtn" type="Button" parent="RelicEquipPanel"]
 layout_mode = 1
-offset_left = 460.0
-offset_top = 600.0
-offset_right = 620.0
-offset_bottom = 630.0
+offset_left = 520.0
+offset_top = 582.0
+offset_right = 680.0
+offset_bottom = 612.0
 text = "关闭"

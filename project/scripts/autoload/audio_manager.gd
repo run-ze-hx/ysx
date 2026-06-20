@@ -4,9 +4,14 @@ extends Node
 ## BGM播放器
 var _bgm_player: AudioStreamPlayer = null
 ## BGM音量(0~1)
-var bgm_volume: float = 0.5
+var bgm_volume: float = 0.7
 ## SFX音量(0~1)
-var sfx_volume: float = 0.8
+var sfx_volume: float = 0.9
+
+## 封面氛围钟声播放器（只在封面生效，每5秒播一次，0.8倍速延长）
+var _ambient_bell_player: AudioStreamPlayer = null
+var _ambient_bell_timer: Timer = null
+var _ambient_bell_stream: AudioStream = null
 
 ## SFX节点池（同时播放多个音效）
 var _sfx_pool: Array[AudioStreamPlayer] = []
@@ -19,29 +24,48 @@ var _bgm_cache: Dictionary = {}
 
 ## 音效路径映射
 const SFX_PATHS: Dictionary = {
-	"card_play": "res://assets/audio/sfx/sfx_card_play.wav",
 	"card_draw": "res://assets/audio/sfx/sfx_card_draw.wav",
 	"attack_hit": "res://assets/audio/sfx/sfx_attack_hit.wav",
 	"shield_block": "res://assets/audio/sfx/sfx_shield_block.wav",
-	"enemy_attack": "res://assets/audio/sfx/sfx_enemy_attack.wav",
 	"victory": "res://assets/audio/sfx/sfx_game_won.mp3",
 	"defeat": "res://assets/audio/sfx/sfx_defeat.wav",
 	"mana_fail": "res://assets/audio/sfx/sfx_mana_fail.wav",
 	"end_turn": "res://assets/audio/sfx/sfx_end_turn.wav",
 	"turn_start": "res://assets/audio/sfx/sfx_turn_start.wav",
-	"cover_bell": "res://assets/audio/sfx/cover_bell.wav",
-	"cover_sword": "res://assets/audio/sfx/cover_sword.wav",
 	"slash": "res://assets/audio/sfx/sfx_slash.mp3",
 	"fireball": "res://assets/audio/sfx/sfx_fireball.mp3",
 	"lightning": "res://assets/audio/sfx/sfx_lightning.mp3",
-	"damage": "res://assets/audio/sfx/sfx_damage.mp3",
 	"hit": "res://assets/audio/sfx/sfx_hit.mp3",
-	"alert": "res://assets/audio/sfx/sfx_alert.mp3",
+	"open_map": "res://assets/audio/sfx/sfx_open_map.mp3",
+	"enemy_hurt": "res://assets/audio/sfx/sfx_enemy_hurt.mp3",
+	"player_hurt": "res://assets/audio/sfx/sfx_player_hurt.mp3",
+	"equip": "res://assets/audio/sfx/sfx_equip.mp3",
+	"rest_recover": "res://assets/audio/sfx/sfx_rest_recover.mp3",
+	"bell": "res://assets/audio/sfx/sfx_bell.mp3",
 }
 
 ## BGM路径映射
 const BGM_PATHS: Dictionary = {
-	"cover": "res://assets/audio/bgm/bgm_cover_theme.ogg",
+	"battle": "res://assets/audio/bgm/bgm_battle_horror.mp3",
+}
+
+## 封面氛围钟声设置
+const AMBIENT_BELL_PATH: String = "res://assets/audio/sfx/sfx_bell.mp3"
+const AMBIENT_BELL_INTERVAL: float = 8.0  # 每8秒播放一次
+const AMBIENT_BELL_PITCH: float = 0.6  # 0.6倍速，延长声音
+const AMBIENT_BELL_VOLUME_DB: float = 8.0  # 放大钟声音量
+
+## BGM额外音量加成（个别BGM音源偏小时在此加增益）
+const BGM_VOLUME_BOOSTS := {
+	"battle": 10.0,  # 战斗恐怖氛围BGM 音源偏小，额外+10dB
+}
+
+## SFX额外音量加成（打出手牌等需要突出的音效在此加增益）
+const SFX_VOLUME_BOOSTS := {
+	"slash": 6.0,  # 打出物理攻击牌
+	"fireball": 6.0,  # 打出火球术
+	"lightning": 6.0,  # 打出雷电牌
+	"bell": 4.0,  # 金钟罩钟声
 }
 
 
@@ -60,7 +84,50 @@ func _ready() -> void:
 		add_child(player)
 		_sfx_pool.append(player)
 
+	# 创建氛围钟声播放器（独立player，便于设置pitch_scale而不影响其他音效）
+	_ambient_bell_player = AudioStreamPlayer.new()
+	_ambient_bell_player.name = "AmbientBellPlayer"
+	_ambient_bell_player.volume_db = AMBIENT_BELL_VOLUME_DB
+	_ambient_bell_player.pitch_scale = AMBIENT_BELL_PITCH
+	add_child(_ambient_bell_player)
+	_ambient_bell_stream = load(AMBIENT_BELL_PATH)
+
+	# 创建定时器（每5秒触发一次钟声）
+	_ambient_bell_timer = Timer.new()
+	_ambient_bell_timer.name = "AmbientBellTimer"
+	_ambient_bell_timer.wait_time = AMBIENT_BELL_INTERVAL
+	_ambient_bell_timer.autostart = false
+	_ambient_bell_timer.one_shot = false
+	_ambient_bell_timer.timeout.connect(_on_ambient_bell_tick)
+	add_child(_ambient_bell_timer)
+
 	print("[AudioManager] 音频管理器已初始化")
+
+
+## 氛围钟声定时触发
+func _on_ambient_bell_tick() -> void:
+	if _ambient_bell_player and _ambient_bell_stream:
+		_ambient_bell_player.stream = _ambient_bell_stream
+		_ambient_bell_player.play()
+
+
+## 启动封面/地图氛围钟声（每5秒一次，0.8倍速）
+func start_ambient_bell() -> void:
+	if _ambient_bell_timer == null:
+		return
+	# 立即播放一次，再启动周期
+	_on_ambient_bell_tick()
+	if not _ambient_bell_timer.is_stopped():
+		return
+	_ambient_bell_timer.start()
+
+
+## 停止氛围钟声
+func stop_ambient_bell() -> void:
+	if _ambient_bell_timer and not _ambient_bell_timer.is_stopped():
+		_ambient_bell_timer.stop()
+	if _ambient_bell_player and _ambient_bell_player.playing:
+		_ambient_bell_player.stop()
 
 
 ## 播放BGM（支持循环）
@@ -83,9 +150,14 @@ func play_bgm(bgm_id: String) -> void:
 	# OGG设置循环
 	if stream is AudioStreamOggVorbis:
 		stream.loop = true
+	# MP3设置循环
+	if stream is AudioStreamMP3:
+		stream.loop = true
 
 	_bgm_player.stream = stream
-	_bgm_player.volume_db = linear_to_db(bgm_volume)
+	# 应用该BGM的额外音量加成（如战斗BGM音源偏小）
+	var boost: float = float(BGM_VOLUME_BOOSTS.get(bgm_id, 0.0))
+	_bgm_player.volume_db = linear_to_db(bgm_volume) + boost
 	_bgm_player.play()
 	print("[AudioManager] 播放BGM: %s" % bgm_id)
 
@@ -121,7 +193,9 @@ func play_sfx(sfx_id: String) -> void:
 		return
 
 	player.stream = stream
-	player.volume_db = linear_to_db(sfx_volume)
+	# 应用该音效的额外音量加成（如打出手牌需要突出）
+	var sfx_boost: float = float(SFX_VOLUME_BOOSTS.get(sfx_id, 0.0))
+	player.volume_db = linear_to_db(sfx_volume) + sfx_boost
 	player.play()
 
 

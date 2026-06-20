@@ -52,6 +52,30 @@ const NODE_EVENT_COLOR := Color(0.25, 0.55, 0.70, 1)
 const NODE_REST_COLOR := Color(0.35, 0.60, 0.35, 1)
 const NODE_SHOP_COLOR := Color(0.80, 0.60, 0.20, 1)
 
+# -- 节点图标素材（500×500 PNG，圆形约占 90%） --
+const NODE_ICON_PATHS := {
+	"START": "res://assets/art/ui/map_nodes/start.png",
+	"BATTLE": "res://assets/art/ui/map_nodes/battle.png",
+	"ELITE": "res://assets/art/ui/map_nodes/elite.png",
+	"BOSS": "res://assets/art/ui/map_nodes/boss.png",
+	"EVENT": "res://assets/art/ui/map_nodes/event.png",
+	"REST": "res://assets/art/ui/map_nodes/rest.png",
+	"SHOP": "res://assets/art/ui/map_nodes/shop.png",
+}
+var node_icon_textures: Dictionary = {}  # 懒加载缓存
+
+
+func _get_node_icon(type: String) -> Texture2D:
+	if node_icon_textures.has(type):
+		return node_icon_textures[type]
+	var path: String = NODE_ICON_PATHS.get(type, "")
+	if path.is_empty():
+		return null
+	var tex = load(path)
+	if tex:
+		node_icon_textures[type] = tex
+	return tex
+
 # -- 敌人池 --
 const NORMAL_ENEMIES := ["shanlangyao", "zhizhujing", "shujing",
 						  "shixianggui", "fengmo", "shuigui",
@@ -76,7 +100,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	_init_map()
-	AudioManager.play_bgm("cover")
+	AudioManager.play_sfx("open_map")
 
 
 func _setup_ui() -> void:
@@ -86,7 +110,7 @@ func _setup_ui() -> void:
 	realm_info.add_theme_color_override("font_color", PARCHMENT_INK)
 	UITheme.style_as_primary(enter_btn)
 	enter_btn.add_theme_font_size_override("font_size", 18)
-	enter_btn.add_theme_color_override("font_color", PARCHMENT_INK)
+	enter_btn.add_theme_color_override("font_color", Color(0.95, 0.82, 0.50, 1))
 	# 背包按钮
 	UITheme.style_as_secondary(backpack_btn)
 	backpack_btn.add_theme_font_size_override("font_size", 18)
@@ -102,8 +126,8 @@ func _setup_ui() -> void:
 	detail_title.add_theme_font_size_override("font_size", 22)
 	detail_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1))
 	backpack_content.add_theme_font_size_override("font_size", 14)
-	backpack_content.add_theme_color_override("font_color", PARCHMENT_INK)
-	UITheme.style_as_secondary(backpack_close_btn)
+	backpack_content.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
+	UITheme.style_as_small(backpack_close_btn)
 	backpack_close_btn.add_theme_font_size_override("font_size", 16)
 	# 商店面板
 	shop_label.add_theme_font_size_override("font_size", 16)
@@ -112,7 +136,7 @@ func _setup_ui() -> void:
 	shop_close_btn.add_theme_font_size_override("font_size", 16)
 	_style_parchment_panel(info_panel)
 	_style_parchment_panel(detail_panel)
-	_style_parchment_panel(backpack_panel)
+	_style_glass_panel(backpack_panel)
 	_style_parchment_panel(shop_panel)
 	_style_glass_panel(relic_equip_panel)
 	_apply_node_detail_glass_style()
@@ -137,8 +161,13 @@ func _apply_node_detail_glass_style() -> void:
 	detail_panel.add_theme_stylebox_override("panel", style)
 	# 详情文字颜色改为暖白（在深色玻璃上更易读）
 	detail_label.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
-	# "进入" 按钮改为 primary 风格（金底深字），与玻璃面板更搭
+	# "进入" 按钮改为 primary 风格，字体覆盖为地图金色（style_as_primary 会把字色重置为深色，必须在调用之后再覆盖）
 	UITheme.style_as_primary(enter_btn)
+	var gold_text := Color(0.95, 0.82, 0.50, 1)
+	enter_btn.add_theme_color_override("font_color", gold_text)
+	enter_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.62, 1))
+	enter_btn.add_theme_color_override("font_pressed_color", gold_text)
+	enter_btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.50, 0.40, 0.6))
 
 
 ## 给指定面板应用半透明玻璃质感（深色基底 + 金边 + 圆角）
@@ -516,25 +545,34 @@ func _create_node_buttons() -> void:
 		container.position = pos - Vector2(50, 60)
 		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-		# 玉石圆珠按钮（80x80，corner_radius=40 视觉为圆）
+		# 玉石圆珠按钮（80x80，加载 500×500 图标自动缩放填充）
 		var orb = Button.new()
 		orb.custom_minimum_size = Vector2(80, 80)
 		orb.size = Vector2(80, 80)
 		orb.position = Vector2(10, 10)
-		orb.text = _node_icon(node_type)
-		orb.add_theme_font_size_override("font_size", 30)
-		orb.add_theme_color_override("font_color", Color(1.0, 0.95, 0.78, 1))
-		orb.add_theme_color_override("font_hover_color", Color.WHITE)
-		orb.add_theme_color_override("font_pressed_color", Color(1.0, 0.85, 0.55, 1))
-		orb.add_theme_color_override("font_disabled_color", Color(0.7, 0.65, 0.55, 0.7))
+		orb.flat = true
+		orb.text = ""
+		var icon_tex: Texture2D = _get_node_icon(node_type)
+		if icon_tex:
+			orb.icon = icon_tex
+			orb.expand_icon = true
+			orb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			orb.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		else:
+			orb.text = _node_icon(node_type)
+			orb.add_theme_font_size_override("font_size", 30)
 		_apply_orb_style(orb, node_type, is_visited)
 		orb.pressed.connect(_on_node_selected.bind(node_id))
+		# hover/pressed 用 modulate 模拟玻璃高光（图标自带玉珠底）
+		if not is_visited:
+			orb.mouse_entered.connect(func(): orb.modulate = Color(1.12, 1.08, 0.95, 1.0))
+			orb.mouse_exited.connect(func(): orb.modulate = Color(1.0, 1.0, 1.0, 1.0))
 		container.add_child(orb)
 
 		# 节点类型标签
 		var type_lbl = Label.new()
 		type_lbl.text = _node_label(node_type, is_visited)
-		type_lbl.position = Vector2(0, 95)
+		type_lbl.position = Vector2(0, 82)
 		type_lbl.size = Vector2(100, 22)
 		type_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		type_lbl.add_theme_font_size_override("font_size", 14)
@@ -546,62 +584,21 @@ func _create_node_buttons() -> void:
 		node_buttons[node_id] = {"container": container, "orb": orb, "label": type_lbl}
 
 
-## 给玉石圆珠应用玻璃质感 StyleBox（按节点类型调色）
+## 节点按钮样式：图标自带玉珠质感（500×500 圆形 ~90%），按钮背景透明，状态用 modulate 区分
 func _apply_orb_style(orb: Button, node_type: String, is_visited: bool) -> void:
-	var base_color: Color = _node_color(node_type)
-	# 玻璃质感：半透明 + 金边 + 圆角=40（圆）
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.72)
-	normal.border_color = Color(0.78, 0.66, 0.43, 0.95)
-	normal.border_width_left = 2
-	normal.border_width_right = 2
-	normal.border_width_top = 2
-	normal.border_width_bottom = 2
-	normal.set_corner_radius_all(40)
-	normal.content_margin_left = 4
-	normal.content_margin_right = 4
-	normal.content_margin_top = 2
-	normal.content_margin_bottom = 2
-	orb.add_theme_stylebox_override("normal", normal)
-
-	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.88)
-	hover.border_color = Color(0.95, 0.85, 0.55, 1.0)
-	hover.border_width_left = 3
-	hover.border_width_right = 3
-	hover.border_width_top = 3
-	hover.border_width_bottom = 3
-	hover.set_corner_radius_all(40)
-	hover.content_margin_left = 4
-	hover.content_margin_right = 4
-	hover.content_margin_top = 2
-	hover.content_margin_bottom = 2
-	# 悬停时稍放大（通过 modulate 亮度替代 scale，避免布局抖动）
-	orb.add_theme_stylebox_override("hover", hover)
-
-	var pressed := StyleBoxFlat.new()
-	pressed.bg_color = Color(base_color.r * 0.85, base_color.g * 0.85, base_color.b * 0.85, 0.95)
-	pressed.border_color = Color(0.95, 0.85, 0.55, 1.0)
-	pressed.border_width_left = 3
-	pressed.border_width_right = 3
-	pressed.border_width_top = 3
-	pressed.border_width_bottom = 3
-	pressed.set_corner_radius_all(40)
-	pressed.content_margin_left = 4
-	pressed.content_margin_right = 4
-	pressed.content_margin_top = 2
-	pressed.content_margin_bottom = 2
-	orb.add_theme_stylebox_override("pressed", pressed)
-
-	var disabled := StyleBoxFlat.new()
-	disabled.bg_color = Color(base_color.r, base_color.g, base_color.b, 0.30)
-	disabled.border_color = Color(0.45, 0.40, 0.30, 0.45)
-	disabled.border_width_left = 1
-	disabled.border_width_right = 1
-	disabled.border_width_top = 1
-	disabled.border_width_bottom = 1
-	disabled.set_corner_radius_all(40)
-	orb.add_theme_stylebox_override("disabled", disabled)
+	# 四态全部用空 StyleBox，让 icon 独占渲染
+	var empty := StyleBoxEmpty.new()
+	orb.add_theme_stylebox_override("normal", empty)
+	orb.add_theme_stylebox_override("hover", empty)
+	orb.add_theme_stylebox_override("pressed", empty)
+	orb.add_theme_stylebox_override("disabled", empty)
+	orb.add_theme_stylebox_override("focus", empty)
+	orb.flat = true
+	# 已访问节点变暗（灰纱效果）
+	if is_visited:
+		orb.modulate = Color(0.55, 0.50, 0.45, 0.65)
+	else:
+		orb.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
 func _draw_map_lines() -> void:
@@ -703,7 +700,7 @@ func _on_node_selected(node_id: String) -> void:
 			body = "冲击瓶颈的最终试炼！\n\n⚠ 此战不可退缩！"
 		"EVENT":
 			title = "卷  奇遇事件"
-			body = "一段奇妙的遭遇……"
+			body = "一段奇妙的遭遇……\n\n五五之数：\n• 50% 迎战精英\n• 50% 直接获得奖励"
 		"REST":
 			title = "宿  休息"
 			body = "找到一处安全之地\n\n可恢复 10 HP"
@@ -766,11 +763,22 @@ func _on_enter_node() -> void:
 				GameState.variables["reward_source"] = "elite"
 			get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
 		"EVENT":
-			_apply_event_reward()
+			# 50% 迎战精英（胜利后进奖励页）/ 50% 直接进奖励页选择奖励
+			# 两条路最终都进入 RewardScene，复用 elite 奖励池
+			GameState.variables["reward_source"] = "elite"
+			if RNGService.chance(0.5):
+				var eid: String = _get_enemy_for_type("ELITE")
+				GameState.next_enemy_id = eid
+				GameState.next_node_type = "ELITE"
+				_log_event("奇遇生变，精英拦路！")
+				get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
+				return
+			_log_event("奇遇临门，吉运天降！")
 			SaveService.save_game()
-			_refresh_map()
+			get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
 		"REST":
 			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
+			AudioManager.play_sfx("rest_recover")
 			_log_event("休息片刻，恢复 10 HP")
 			SaveService.save_game()
 			_refresh_map()
@@ -1236,7 +1244,7 @@ func _refresh_relic_equip_content() -> void:
 			var equip_btn = Button.new()
 			equip_btn.text = "装备"
 			equip_btn.custom_minimum_size = Vector2(80, 40)
-			UITheme.style_as_primary(equip_btn)
+			UITheme.style_as_small(equip_btn)
 			var can_equip: bool = GameState.relics_equipped.size() < GameState.relic_slots
 			equip_btn.disabled = not can_equip
 			equip_btn.pressed.connect(_on_relic_equip_one.bind(str(relic_id)))
@@ -1264,6 +1272,7 @@ func _on_relic_equip_one(relic_id: String) -> void:
 		if eff.get("kind") == "ADD_MAX_HP":
 			GameState.max_hp += eff.get("amount", 0)
 			GameState.hp += eff.get("amount", 0)
+	AudioManager.play_sfx("equip")
 	SaveService.save_game()
 	_refresh_relic_equip_content()
 	_update_info_panel()
@@ -1277,6 +1286,7 @@ func _on_relic_unequip(relic_id: String) -> void:
 			GameState.max_hp = max(1, GameState.max_hp - eff.get("amount", 0))
 			GameState.hp = min(GameState.hp, GameState.max_hp)
 	GameState.relics_equipped.erase(relic_id)
+	AudioManager.play_sfx("equip")
 	SaveService.save_game()
 	_refresh_relic_equip_content()
 	_update_info_panel()

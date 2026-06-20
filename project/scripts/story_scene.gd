@@ -17,6 +17,8 @@ var char_index: int = 0
 var type_timer: float = 0.0
 var type_speed: float = 0.03  # 每字30ms
 var type_tick_counter: int = 0
+# 当前帧的 choices（不渲染按钮，点击空白自动选第一个，保持剧情逻辑）
+var pending_choices: Array = []
 
 # 强制事件ID（从外部场景传入）
 var forced_event_id: String = ""
@@ -32,9 +34,10 @@ func _ready() -> void:
 
 
 func _setup_ui() -> void:
-	text_label.add_theme_font_size_override("font_size", 20)
-	speaker_label.add_theme_font_size_override("font_size", 18)
+	text_label.add_theme_font_size_override("font_size", 54)
+	speaker_label.add_theme_font_size_override("font_size", 40)
 	speaker_label.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5, 1))
+	continue_hint.add_theme_font_size_override("font_size", 22)
 	continue_hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5, 0.5))
 
 
@@ -267,26 +270,12 @@ func _show_frame_controls() -> void:
 	var scenes_array = current_event.get("scenes", [])
 	if current_frame_index >= scenes_array.size():
 		return
-	
+
 	var frame = scenes_array[current_frame_index]
-	var choices = frame.get("choices", [])
-	
-	if choices.is_empty():
-		continue_hint.visible = true
-	else:
-		choices_container.visible = true
-		for child in choices_container.get_children():
-			child.queue_free()
-		
-		for choice in choices:
-			var btn = Button.new()
-			btn.text = choice.get("text", "???")
-			btn.add_theme_font_size_override("font_size", 16)
-			UITheme.style_as_secondary(btn)
-			var effects = choice.get("effects", [])
-			var next_event = choice.get("next_event_id", "")
-			btn.pressed.connect(_on_choice_selected.bind(effects, next_event))
-			choices_container.add_child(btn)
+	# 记录 choices 供点击空白时自动应用（不渲染按钮）
+	pending_choices = frame.get("choices", [])
+	# 永远显示"点击继续"，按钮全部去掉
+	continue_hint.visible = true
 
 
 func _input(event: InputEvent) -> void:
@@ -296,8 +285,18 @@ func _input(event: InputEvent) -> void:
 			text_label.text = full_text
 			_show_frame_controls()
 		elif continue_hint.visible:
-			current_frame_index += 1
-			_show_frame()
+			_advance_frame()
+
+
+## 点击空白推进：若当前帧有 choices，自动选第一个（应用 effects + next_event_id），否则下一帧
+func _advance_frame() -> void:
+	if not pending_choices.is_empty():
+		var first: Dictionary = pending_choices[0]
+		pending_choices = []
+		_on_choice_selected(first.get("effects", []), first.get("next_event_id", ""))
+		return
+	current_frame_index += 1
+	_show_frame()
 
 
 func _on_choice_selected(effects: Array, next_event_id: String) -> void:

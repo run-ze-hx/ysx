@@ -21,27 +21,6 @@
 			"text": "练气入门，方为修士。这一世，你能否踏上仙途巅峰？",
 			"bg_color": {"r": 0.03, "g": 0.04, "b": 0.08, "a": 1.0},
 			"choices": []
-		},
-		{
-			"speaker": "",
-			"text": "前方有两条路——",
-			"bg_color": {"r": 0.03, "g": 0.04, "b": 0.08, "a": 1.0},
-			"choices": [
-				{
-					"text": "拜入青云宗，循正道修行",
-					"effects": [
-						{"kind": "set_var", "key": "sect", "value": "qingyun"},
-						{"kind": "add_item", "id": "huixuedan", "type": "elixir"}
-					]
-				},
-				{
-					"text": "独行修仙，走自己的道",
-					"effects": [
-						{"kind": "set_var", "key": "independent", "value": true},
-						{"kind": "add_hp", "amount": -3}
-					]
-				}
-			]
 		}
 	],
 	"on_complete": []

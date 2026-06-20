@@ -221,7 +221,7 @@ func _position_dynamic_ui() -> void:
 	var e_center: Vector2 = enemy_sprite.global_position
 
 	var hp_bar_h: float = 16.0
-	var hp_offset_y: float = 40.0  # HP条在精灵贴图中心下方40px
+	var hp_offset_y: float = 120.0  # HP条在精灵贴图中心下方120px
 	var p_bar_w: float = 140.0
 
 	# ===== 血条放在角色贴图中心正下方 =====
@@ -290,8 +290,9 @@ func _ready() -> void:
 	# 动态UI创建完成后才能设置字体大小（player_hp_text等在_create_dynamic_ui中创建）
 	_setup_font_sizes()
 
-	# 停止封面BGM
-	AudioManager.stop_bgm()
+	# 停止封面氛围钟声，切换到战斗恐怖氛围BGM
+	AudioManager.stop_ambient_bell()
+	AudioManager.play_bgm("battle")
 
 	# 初始化特效层
 	_setup_fx_layer()
@@ -314,6 +315,12 @@ func _setup_font_sizes() -> void:
 	enemy_hp_text.add_theme_font_size_override("font_size", 16)
 	UITheme.style_as_large(end_turn_btn)
 	end_turn_btn.add_theme_font_size_override("font_size", 22)
+	# 结束回合文字采用金色（与修炼场景"使用灵药"主按钮的金色一致）
+	var gold := Color(0.91, 0.84, 0.64, 1)
+	end_turn_btn.add_theme_color_override("font_color", gold)
+	end_turn_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.72, 1))
+	end_turn_btn.add_theme_color_override("font_pressed_color", gold)
+	end_turn_btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.50, 0.40, 0.6))
 	UITheme.style_as_small(elixir_btn)
 	elixir_btn.add_theme_font_size_override("font_size", 18)
 	UITheme.style_as_primary(continue_btn)
@@ -322,6 +329,17 @@ func _setup_font_sizes() -> void:
 	continue_btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.15, 0.05))
 	result_title.add_theme_font_size_override("font_size", 36)
 	result_details.add_theme_font_size_override("font_size", 22)
+	# 战斗结算弹窗：深色底+金边+大圆角，胜利/失败共用
+	var result_style := StyleBoxFlat.new()
+	result_style.bg_color = Color(0.08, 0.05, 0.15, 0.95)
+	result_style.border_color = Color(0.78, 0.66, 0.43, 0.95)
+	result_style.set_border_width_all(3)
+	result_style.set_corner_radius_all(24)
+	result_style.content_margin_left = 12
+	result_style.content_margin_right = 12
+	result_style.content_margin_top = 10
+	result_style.content_margin_bottom = 10
+	result_panel.add_theme_stylebox_override("panel", result_style)
 
 
 ## 加载主角精灵图（1536×1536精灵图，idle/attack两状态）
@@ -549,7 +567,7 @@ func _show_hit_effect(damage_type: String) -> void:
 	sprite.z_index = 100
 
 	var enemy_center = enemy_section.get_global_rect().position + enemy_section.get_global_rect().size * 0.5
-	sprite.global_position = enemy_center
+	sprite.global_position = enemy_center + Vector2(-110, 120)
 	fx_layer.add_child(sprite)
 
 	var fps: float = 20.0
@@ -700,12 +718,12 @@ func start_battle(enemy: String) -> void:
 		_log("[color=orange]精英战斗！敌人血量和伤害×1.5[/color]")
 
 	# 地图节点递增：每通过一个地图节点，后续敌人增强
-	# 普通怪 HP+30/步、伤害与防御×1.25/步；精英怪 HP+45/步、×1.5/步；Boss 不增强
+	# 普通怪 HP+15/步、伤害与防御×1.1/步；精英怪 HP+30/步、×1.2/步；Boss 不增强
 	var steps: int = max(0, GameState.visited_nodes.size() - 1)
 	if steps > 0 and not enemy_data.get("tags", []).has("boss"):
 		var is_elite_node: bool = (current_battle_node_type == "ELITE")
-		var hp_per_step: int = 45 if is_elite_node else 30
-		var mult_per_step: float = 1.5 if is_elite_node else 1.25
+		var hp_per_step: int = 30 if is_elite_node else 15
+		var mult_per_step: float = 1.2 if is_elite_node else 1.1
 		var hp_inc_total: int = hp_per_step * steps
 		var mult_total: float = pow(mult_per_step, steps)
 		enemy_max_hp += hp_inc_total
@@ -1138,7 +1156,9 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				var lightning_bonus: int = 0
 				if damage_type == "lightning":
 					lightning_bonus = GameState.variables.get("lightning_damage_bonus", 0)
-				var total_amount: int = amount + bonus + fireball_permanent_bonus + lightning_bonus
+				# 玩家全局伤害倍率（来自奖励"伤害+30%"，可叠加）
+				var damage_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
+				var total_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus) * damage_mult)
 				var actual: int = max(0, total_amount - enemy_block)
 				enemy_block = max(0, enemy_block - total_amount)
 				enemy_hp -= actual
@@ -1156,6 +1176,8 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 						AudioManager.play_sfx("slash")
 				_show_hit_effect(damage_type)
 				_show_damage_number(actual, "enemy", damage_type)
+				if actual > 0:
+					AudioManager.play_sfx("enemy_hurt")
 				# 火球术使用后永久+2伤害（下次拿到该牌伤害更高）
 				if card_id == "fireball":
 					GameState.variables["fireball_usage_bonus"] = fireball_permanent_bonus + 2
@@ -1166,7 +1188,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				player_block += amount
 				_log("  获得 [color=blue]%d 护盾[/color]" % amount)
 				EventBus.block_gained.emit("player", amount)
-				AudioManager.play_sfx("shield_block")
+				AudioManager.play_sfx("bell")
 				_show_shield_effect()
 		"DRAW":
 			if target == "SELF":
@@ -1216,7 +1238,8 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			_remove_status(status_target, status_id)
 		"DAMAGE_ALL":
 			var bonus_all: int = _get_attack_bonus()
-			var total_all: int = amount + bonus_all
+			var damage_mult_all: float = float(GameState.variables.get("player_damage_mult", 1.0))
+			var total_all: int = int((amount + bonus_all) * damage_mult_all)
 			var actual = max(0, total_all - enemy_block)
 			enemy_block = max(0, enemy_block - total_all)
 			enemy_hp -= actual
@@ -1525,6 +1548,8 @@ func _execute_enemy_intent() -> void:
 				_log("[color=blue]护盾吸收了全部伤害[/color]")
 			EventBus.damage_dealt.emit("player", actual, "normal")
 			AudioManager.play_sfx("hit")
+			if actual > 0:
+				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
 		"DEFEND":
@@ -1550,6 +1575,8 @@ func _execute_enemy_intent() -> void:
 			player_hp_battle -= actual
 			_log("%s 施法造成 [color=purple]%d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
 			AudioManager.play_sfx("hit")
+			if actual > 0:
+				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
 		"UNKNOWN":
@@ -1666,6 +1693,8 @@ func _on_battle_defeat() -> void:
 
 
 func _on_continue() -> void:
+	# 离开战斗场景，停止战斗BGM（避免在封面/地图/奖励页继续播放）
+	AudioManager.stop_bgm()
 	# 彻底死亡 → 直接返回游戏封面重新开始
 	if GameState.is_dead:
 		GameState.reset()

@@ -8,7 +8,7 @@ extends Control
 func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
-	AudioManager.play_bgm("cover")
+	AudioManager.start_ambient_bell()
 
 
 func _setup_ui() -> void:
@@ -25,6 +25,8 @@ func _connect_signals() -> void:
 
 func _on_new_game() -> void:
 	print("[BootScene] 开始新游戏")
+	# 点击开始修仙后停止封面钟声
+	AudioManager.stop_ambient_bell()
 	var seed_val: int = RNGService.randi_range(0, 999999)
 	RNGService.reseed(seed_val)
 	GameState.new_game(seed_val)
