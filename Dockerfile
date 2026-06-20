@@ -53,15 +53,17 @@ RUN set -ex \
 WORKDIR /project
 COPY project/ ./
 
-# 用 bash（dash 不支持 pipefail），先 import 资源，再导出 Web 版
+# 用 bash（dash 不支持 pipefail），先 import 资源（Godot 4 已知坑：要跑两次），再导出 Web 版
 SHELL ["/bin/bash", "-c"]
 RUN set -eo pipefail \
     && mkdir -p /out \
-    && echo "==> 1/3 导入资源..." \
-    && (godot --headless --import 2>&1 | tail -30 || true) \
-    && echo "==> 2/3 导出 Web 版..." \
+    && echo "==> 1/4 第一次导入资源（建立 .godot/imported 缓存）..." \
+    && godot --headless --import 2>&1 | tail -50 \
+    && echo "==> 2/4 第二次导入资源（Godot 4 单次 import 可能漏资源，二次确保完整）..." \
+    && godot --headless --import 2>&1 | tail -50 \
+    && echo "==> 3/4 导出 Web 版..." \
     && godot --headless --export-release "Web" /out/index.html 2>&1 | tee /tmp/export.log \
-    && echo "==> 3/3 检查导出产物:" \
+    && echo "==> 4/4 检查导出产物:" \
     && ls -la /out/ \
     && test -f /out/index.html || (echo "❌ index.html 未生成，导出失败" && cat /tmp/export.log && exit 1)
 SHELL ["/bin/sh", "-c"]

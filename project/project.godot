@@ -38,10 +38,10 @@ window/icon="res://assets/art/icon/icon.png"
 
 [gui]
 
-# 默认字体：思源黑体（含中文全字符），修复 Web 导出乱码
-# 下载地址：https://github.com/adobe-fonts/source-han-sans/releases
-# 文件位置：project/assets/fonts/SourceHanSansSC-Regular.otf
-theme/custom_font="res://assets/fonts/SourceHanSansSC-Regular.otf"
+# 默认字体：含中文全字符，修复 Web 导出乱码
+# 当前用微软雅黑 Regular（从 Windows 系统字体 msyh.ttc 提取首 face 为独立 TTF）
+# 后续可替换为开源思源黑体（SourceHanSansSC-Regular.otf）
+theme/custom_font="res://assets/fonts/main-font.ttf"
 
 [input]
 
