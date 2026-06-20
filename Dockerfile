@@ -6,34 +6,59 @@ ARG GODOT_RELEASE=stable
 
 # Godot headless 运行依赖 + 下载工具
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates wget unzip \
+    ca-certificates wget unzip curl \
     libgl1 libglu1-mesa libpulse0 \
     libxinerama1 libxcursor1 libxrandr2 libxi6 libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
-# 下载 Godot editor Linux 版
-RUN wget -q "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" -O /tmp/godot.zip \
-    && unzip -q /tmp/godot.zip -d /usr/local/bin/ \
+# 下载 Godot editor Linux 版（带重试 + 国内代理 fallback）
+RUN set -ex \
+    && GH_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" \
+    && for proxy in "" "https://gh-proxy.com/" "https://mirror.ghproxy.com/"; do \
+         echo "==> 尝试下载: ${proxy}${GH_URL}" \
+         && curl -fSL --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 600 \
+              -o /tmp/godot.zip "${proxy}${GH_URL}" \
+         && break \
+         || sleep 3; \
+       done \
+    && ls -la /tmp/godot.zip \
+    && unzip -o /tmp/godot.zip -d /usr/local/bin/ \
     && chmod +x "/usr/local/bin/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64" \
     && ln -sf "/usr/local/bin/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64" /usr/local/bin/godot \
     && rm /tmp/godot.zip
 
-# 安装 Web 导出模板
-RUN mkdir -p "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}" \
-    && wget -q "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" -O /tmp/templates.tpz \
-    && cd /tmp && unzip -q templates.tpz \
-    && cp templates/web_release.zip "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/" \
-    && cp templates/_version.txt "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/" \
+# 安装 Web 导出模板（带重试 + 国内代理 fallback + 详细日志）
+RUN set -ex \
+    && mkdir -p "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}" \
+    && TPZ_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" \
+    && for proxy in "" "https://gh-proxy.com/" "https://mirror.ghproxy.com/"; do \
+         echo "==> 尝试下载: ${proxy}${TPZ_URL}" \
+         && curl -fSL --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 600 \
+              -o /tmp/templates.tpz "${proxy}${TPZ_URL}" \
+         && break \
+         || sleep 3; \
+       done \
+    && ls -la /tmp/templates.tpz \
+    && cd /tmp && unzip -o templates.tpz \
+    && echo "==> 解压后 templates/ 目录内容:" \
+    && ls -la /tmp/templates/ \
+    && cp /tmp/templates/web_release.zip "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/" \
+    && (cp /tmp/templates/_version.txt "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/" 2>/dev/null \
+         || echo "${GODOT_VERSION}.${GODOT_RELEASE}" > "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/_version.txt") \
+    && echo "==> 已安装模板列表:" \
+    && ls -la "/root/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/" \
     && rm -rf /tmp/*
 
 WORKDIR /project
 COPY project/ ./
 
 # 先 import 资源，再导出 Web 版到 /out
-RUN mkdir -p /out \
-    && godot --headless --import 2>&1 | tail -5 || true \
+RUN set -ex \
+    && mkdir -p /out \
+    && godot --headless --import 2>&1 | tail -20 || true \
     && godot --headless --export-release "Web" /out/index.html 2>&1 | tee /tmp/export.log \
-    && ls /out/
+    && echo "==> 导出产物列表:" \
+    && ls -la /out/
 
 # ===== Stage 2: HTTP 静态服务 =====
 FROM python:3.12-slim
