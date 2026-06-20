@@ -159,7 +159,10 @@ $:
             # ⚠️ CNB onlyPreview 固定代理开发环境的 8686 端口（官方文档强制要求）
             # 容器内 serve.py 监听 8080，通过 -p 8686:8080 桥接到开发环境的 8686
             # 显式追加 python /app/serve.py 强制使用我们的 CMD
-            launch: docker run -d -p 8686:8080 -e PORT=8080 --restart unless-stopped ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest python /app/serve.py
+            # ⚠️ 镜像地址必须用常量，不能用 ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+            # 原因：评委 fork 后变量会解析到评委自己的仓库，但那里没有构建过镜像，启动必定失败
+            # 前置条件：原仓库(dadajiangyou/yishixian)的 CNB 制品库必须设为「公有」
+            launch: docker run -d -p 8686:8080 -e PORT=8080 --restart unless-stopped docker.cnb.cool/dadajiangyou/yishixian:latest python /app/serve.py
             keepAliveTimeout: 3600000
             daemon: true
 
