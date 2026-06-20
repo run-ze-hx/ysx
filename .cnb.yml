@@ -145,17 +145,21 @@
 $:
   issue.comment@npc: *npc
   pull_request.comment@npc: *npc
-  # GPU 云原生开发环境（点击「启动云原生开发」时使用，长驻 ComfyUI）
+  # 仅预览模式：点「开始修仙」按钮直接展示游戏网页，不进 IDE
+  # ⚠️ main 分支启用 onlyPreview 后无法再进入开发环境，需要开发请新建 dev 分支
   vscode:
     - runner:
-        tags: cnb:arch:amd64:gpu
-      docker:
-        image: docker.cnb.cool/fuliai/comfyui_base/comfyui_cnb:v1.2
+        cpus: 16
       services:
-        - vscode
-      stages:
-        - name: 欢迎信息
-          script: echo "🎨 云原生 GPU 开发环境已就绪（LTX-auto-MV ComfyUI）"
+        - docker
+        - name: vscode
+          options:
+            onlyPreview: true
+            launch: docker run -d --network host -e PORT=8080 \
+                    -e CNB_API_ENDPOINT -e CNB_REPO_SLUG -e CNB_TOKEN \
+                    ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
+            keepAliveTimeout: 3600000
+            daemon: true
 
 # ===== 构建流水线 =====
 main:

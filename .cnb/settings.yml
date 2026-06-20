@@ -2,6 +2,13 @@
 # 基于 docs/design-wip.md 设计文档
 # 角色流水线：项目经理拆任务 → 各专业角色产出 → 资产整合师装配 → 代码评审/测试把关
 
+# 仓库右上角的自定义启动按钮（仅预览模式，点击直接打开游戏网页）
+workspace:
+  launch:
+    button:
+      name: 🎃 开始修仙
+      description: 一世仙·修仙卡牌Roguelike，筑基渡劫，踏上仙途
+
 npc:
   roles:
     # ===== 项目经理 =====
