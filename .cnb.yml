@@ -155,9 +155,10 @@ $:
         - vscode
       options:
         onlyPreview: true
-        launch: docker run -d --network host -e PORT=8080 \
-                -e CNB_API_ENDPOINT -e CNB_REPO_SLUG -e CNB_TOKEN \
-                ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
+        # 单行命令：YAML plain 标量里反斜杠会被当字面字符，必须压成一行
+        # 用 -p 8080:8080 而非 --network host（CNB 沙箱里 host 模式不生效）
+        # 显式追加 python /app/serve.py 强制使用我们的 CMD，防止被任何默认 entrypoint 覆盖
+        launch: docker run -d -p 8080:8080 -e PORT=8080 --restart unless-stopped ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest python /app/serve.py
         keepAliveTimeout: 3600000
         daemon: true
 
@@ -173,6 +174,20 @@ main:
           script: |
             docker run --rm ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest \
               sh -c 'ls -la /app/web/ && test -f /app/web/index.html && echo "✅ index.html 存在" || (echo "❌ index.html 缺失" && exit 1)'
+        - name: Verify serve.py 能启动并响应 (防止推坏镜像导致 connection refused)
+          script: |
+            echo "==> 启动容器测试 serve.py..."
+            docker run -d --name verify-game -p 18080:8080 \
+              ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest \
+              python /app/serve.py || (echo "❌ 容器启动失败" && exit 1)
+            sleep 4
+            echo "==> 容器日志（前 30 行）:"
+            docker logs verify-game 2>&1 | head -30 || true
+            echo "==> 测试 HTTP 响应:"
+            curl -sf -o /dev/null -w "HTTP %{http_code}\n" http://127.0.0.1:18080/ \
+              && echo "✅ serve.py 响应正常" \
+              || (echo "❌ serve.py 无响应，容器状态:" && docker ps -a | grep verify-game && docker logs verify-game && exit 1)
+            docker rm -f verify-game > /dev/null 2>&1 || true
         - name: Docker push
           script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
 
