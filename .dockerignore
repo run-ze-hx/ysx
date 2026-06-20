@@ -1,0 +1,28 @@
+# Git 元数据
+.git
+.gitignore
+.gitattributes
+
+# Claude / NPC / AI 工具配置（不入镜像）
+.claude
+.cnb
+.agents
+.codebuddy
+
+# Godot 编辑器运行时缓存（导入资源 .godot/imported 保留，导出时需要）
+project/.godot/editor
+project/.godot/tmp
+project/.godot/filesystem_cache*
+project/.godot/filesystem_update*
+
+# 本地导出和构建产物
+edgeone-build
+.edgeone-build
+.edgeone
+
+# 历史聊天和设计文档（不进镜像）
+chat.md
+
+# Dockerfile 和 CI 配置本身（不需要 COPY 进去）
+Dockerfile
+.dockerignore

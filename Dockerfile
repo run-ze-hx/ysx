@@ -72,6 +72,12 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY --from=builder /out/ ./web/
 
+# 构建时验证 index.html 真的存在，否则镜像构建失败（防止推出空镜像导致 8080 显示目录列表）
+RUN test -f /app/web/index.html \
+    && echo "✅ /app/web/index.html 存在, 镜像可用" \
+    && ls -la /app/web/ \
+    || (echo "❌ /app/web/index.html 缺失, 镜像不可用" && exit 1)
+
 # 写一个支持 .wasm MIME + COOP/COEP 头的 HTTP 服务
 RUN cat > /app/serve.py <<'PYEOF'
 import http.server

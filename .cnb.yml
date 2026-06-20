@@ -167,8 +167,12 @@ main:
     - services:
         - docker
       stages:
-        - name: Docker build
-          script: docker build -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest .
+        - name: Docker build (no-cache 防止复用旧 broken 镜像)
+          script: docker build --no-cache -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest .
+        - name: Verify image has index.html (防止推出空镜像)
+          script: |
+            docker run --rm ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest \
+              sh -c 'ls -la /app/web/ && test -f /app/web/index.html && echo "✅ index.html 存在" || (echo "❌ index.html 缺失" && exit 1)'
         - name: Docker push
           script: docker push ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest
 
