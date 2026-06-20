@@ -777,8 +777,9 @@ func _on_enter_node() -> void:
 			SaveService.save_game()
 			get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
 		"REST":
-			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
+			# 恢复音效放在最前，确保点击进入立即播放
 			AudioManager.play_sfx("rest_recover")
+			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
 			_log_event("休息片刻，恢复 10 HP")
 			SaveService.save_game()
 			_refresh_map()

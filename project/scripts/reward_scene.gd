@@ -42,8 +42,8 @@ func _create_choices() -> void:
 			 "effect": "burn_damage"},
 			{"text": "🔥 火焰亲和", "desc": "火属性手牌真元消耗-1（最低0），流派核心天赋",
 			 "effect": "fire_affinity"},
-			{"text": "💰 获得100灵石", "desc": "灵石+100，可用于商店购买法宝和功法",
-			 "effect": "lingqi_100"},
+			{"text": "🛡 防御护盾+30%", "desc": "所有防御牌（金钟罩等）护盾量永久×1.3，可叠加",
+			 "effect": "block_mult"},
 		]
 	else:
 		# 开局奖励的3个选项
@@ -149,6 +149,11 @@ func _on_choice(effect: String) -> void:
 		"fire_affinity":
 			GameState.variables["fire_affinity"] = true
 			print("[RewardScene] 选择：火焰亲和 → 火属性手牌消耗-1")
+		"block_mult":
+			var current_block_mult: float = float(GameState.variables.get("player_block_mult", 1.0))
+			var new_block_mult: float = current_block_mult * 1.3
+			GameState.variables["player_block_mult"] = new_block_mult
+			print("[RewardScene] 选择：护盾倍率×1.3 → mult=%.3f" % new_block_mult)
 
 	SaveService.save_game()
 	_proceed()

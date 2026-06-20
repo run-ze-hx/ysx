@@ -324,9 +324,11 @@ func _setup_font_sizes() -> void:
 	UITheme.style_as_small(elixir_btn)
 	elixir_btn.add_theme_font_size_override("font_size", 18)
 	UITheme.style_as_primary(continue_btn)
-	continue_btn.add_theme_color_override("font_color", Color(0.05, 0.15, 0.05))
-	continue_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	continue_btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.15, 0.05))
+	var continue_gold := Color(0.91, 0.84, 0.64, 1)
+	continue_btn.add_theme_color_override("font_color", continue_gold)
+	continue_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.72, 1))
+	continue_btn.add_theme_color_override("font_pressed_color", continue_gold)
+	continue_btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.50, 0.40, 0.6))
 	result_title.add_theme_font_size_override("font_size", 36)
 	result_details.add_theme_font_size_override("font_size", 22)
 	# 战斗结算弹窗：深色底+金边+大圆角，胜利/失败共用
@@ -1185,9 +1187,12 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 		"BLOCK":
 			if target == "SELF":
 				_set_player_anim("defend")
-				player_block += amount
-				_log("  获得 [color=blue]%d 护盾[/color]" % amount)
-				EventBus.block_gained.emit("player", amount)
+				# 应用护盾倍率（精英奖励"防御护盾+30%"可叠加）
+				var block_mult: float = float(GameState.variables.get("player_block_mult", 1.0))
+				var block_gained: int = int(round(amount * block_mult))
+				player_block += block_gained
+				_log("  获得 [color=blue]%d 护盾[/color]" % block_gained)
+				EventBus.block_gained.emit("player", block_gained)
 				AudioManager.play_sfx("bell")
 				_show_shield_effect()
 		"DRAW":
@@ -1601,6 +1606,8 @@ func _on_battle_victory() -> void:
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	player_sprite.play("idle")  # 胜利保持常态
+	# 复位scale：若最后一击是attack(1.476)，tween还在等0.6s还原，这里立即归位避免"变大又变小"
+	player_sprite.scale = Vector2(0.8, 0.8)
 	_log("[color=gold]★ 战斗胜利！★[/color]")
 	EventBus.battle_ended.emit(true, enemy_id)
 	AudioManager.play_sfx("victory")
@@ -1635,6 +1642,8 @@ func _on_battle_victory() -> void:
 
 	result_title.text = "⚔ 战斗胜利！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
+	# 复位详情文字颜色（避免上一局失败的红色残留）
+	result_details.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
 	var details = "获得灵气: +%d\n经验值: +%d%s\n恢复HP: +%d\n" % [lingqi_gained, exp_gained, (" [color=gold]★ 升级 Lv.%d！[/color]" % GameState.player_level if levels_gained > 0 else ""), heal_amount]
 
 	var dropped_cards: Array = drops_data.get("cards", [])
@@ -1676,6 +1685,7 @@ func _on_battle_defeat() -> void:
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	player_sprite.play("idle")  # 失败保持常态
+	player_sprite.scale = Vector2(0.8, 0.8)  # 同步复位scale，避免残影
 	_log("[color=red]✖ 战斗失败！✖[/color]")
 	EventBus.battle_ended.emit(false, enemy_id)
 	AudioManager.play_sfx("defeat")
@@ -1683,8 +1693,9 @@ func _on_battle_defeat() -> void:
 	# 取消逃跑机制：战斗失败直接死亡
 	result_title.text = "☠ 战斗失败！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
-
-	var details = "[color=red]彻底陨落！此生至此。[/color]\n\n道阻且长，重头再来。"
+	# ResultDetails 是 Label 不解析 BBCode，直接去掉[color]标签并把整段染红
+	result_details.add_theme_color_override("font_color", Color(1, 0.4, 0.4))
+	var details = "彻底陨落！此生至此。\n\n道阻且长，重头再来。"
 	result_details.text = details
 	GameState.is_dead = true
 	SaveService.delete_save()

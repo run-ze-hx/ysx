@@ -34,7 +34,9 @@ func _ready() -> void:
 
 
 func _setup_ui() -> void:
-	text_label.add_theme_font_size_override("font_size", 54)
+	# RichTextLabel 用 normal_font_size 才生效（普通 font_size 在 RichTextLabel 上无效）
+	text_label.add_theme_font_size_override("normal_font_size", 36)
+	text_label.add_theme_font_size_override("bold_font_size", 36)
 	speaker_label.add_theme_font_size_override("font_size", 40)
 	speaker_label.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5, 1))
 	continue_hint.add_theme_font_size_override("font_size", 22)
@@ -152,12 +154,13 @@ func _show_frame() -> void:
 	if current_frame_index >= scenes_array.size():
 		_end_event()
 		return
-	
+
 	var frame = scenes_array[current_frame_index]
 	var speaker = frame.get("speaker", "")
 	var text = frame.get("text", "")
 	var bg_color = frame.get("bg_color", Color(0.04, 0.06, 0.1, 1))
 	var bg_path = frame.get("bg", "")
+	var voice_id = frame.get("voice", "")
 	
 	# 优先处理bg字段（剧情JSON中的背景路径）
 	if bg_path is String and bg_path.begins_with("art/"):
@@ -189,6 +192,11 @@ func _show_frame() -> void:
 	type_timer = 0.0
 	continue_hint.visible = false
 	choices_container.visible = false
+
+	# 播放本帧配音（换帧时自动停上一句；voice 字段为空则只停不放）
+	AudioManager.stop_voice()
+	if not voice_id.is_empty():
+		AudioManager.play_voice(voice_id)
 
 
 ## 根据背景路径加载对应的背景纹理
@@ -353,7 +361,9 @@ func _execute_event_effect(eff: Dictionary) -> void:
 func _end_event() -> void:
 	# 标记事件为已播放
 	_mark_event_played(current_event.get("id", ""))
-	
+	# 离开剧情场景前停掉配音
+	AudioManager.stop_voice()
+
 	EventBus.story_event_ended.emit(current_event.get("id", ""))
 	SaveService.save_game()
 	

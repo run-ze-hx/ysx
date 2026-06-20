@@ -68,6 +68,15 @@ const SFX_VOLUME_BOOSTS := {
 	"bell": 4.0,  # 金钟罩钟声
 }
 
+## 剧情配音播放器（独立，避免被BGM/SFX打断；切场景/换帧时停上一句）
+var _voice_player: AudioStreamPlayer = null
+var _voice_cache: Dictionary = {}
+const VOICE_DIR := "res://assets/audio/voice/"
+
+## 剧情配音额外音量加成（TTS生成的音源普遍偏小，统一在此加增益）
+const VOICE_VOLUME_BOOST: float = 18.0  # +18dB
+
+
 
 func _ready() -> void:
 	# 创建BGM播放器
@@ -91,6 +100,12 @@ func _ready() -> void:
 	_ambient_bell_player.pitch_scale = AMBIENT_BELL_PITCH
 	add_child(_ambient_bell_player)
 	_ambient_bell_stream = load(AMBIENT_BELL_PATH)
+
+	# 创建剧情配音播放器（独立，便于单独停掉）
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "VoicePlayer"
+	_voice_player.volume_db = linear_to_db(sfx_volume)
+	add_child(_voice_player)
 
 	# 创建定时器（每5秒触发一次钟声）
 	_ambient_bell_timer = Timer.new()
@@ -262,3 +277,39 @@ func set_sfx_volume(vol: float) -> void:
 	sfx_volume = clampf(vol, 0.0, 1.0)
 	for player in _sfx_pool:
 		player.volume_db = linear_to_db(sfx_volume)
+
+
+## 播放剧情配音（voice_id 对应 assets/audio/voice/ 下的 mp3 文件名，不带扩展名）
+func play_voice(voice_id: String) -> void:
+	if voice_id.is_empty():
+		return
+	# 同一句重复调用不重启
+	if _voice_player.playing and _voice_player.stream != null:
+		var cur_path = _voice_player.stream.resource_path if _voice_player.stream.resource_path else ""
+		if cur_path == VOICE_DIR + voice_id + ".mp3":
+			return
+	var stream = _get_voice_stream(voice_id)
+	if stream == null:
+		return
+	_voice_player.stream = stream
+	_voice_player.volume_db = linear_to_db(sfx_volume) + VOICE_VOLUME_BOOST
+	_voice_player.play()
+
+
+## 停止剧情配音（换帧/切场景时调用）
+func stop_voice() -> void:
+	if _voice_player and _voice_player.playing:
+		_voice_player.stop()
+
+
+## 加载配音资源（带缓存，缺失文件静默跳过）
+func _get_voice_stream(voice_id: String) -> AudioStream:
+	if _voice_cache.has(voice_id):
+		return _voice_cache[voice_id]
+	var path := VOICE_DIR + voice_id + ".mp3"
+	var stream = load(path)
+	if stream == null:
+		# 配音文件尚未提供，静默跳过（不报错，便于分批生成）
+		return null
+	_voice_cache[voice_id] = stream
+	return stream
