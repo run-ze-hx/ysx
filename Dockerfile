@@ -53,12 +53,16 @@ WORKDIR /project
 COPY project/ ./
 
 # 先 import 资源，再导出 Web 版到 /out
-RUN set -ex \
+# ⚠️ 用 set -o pipefail 让 godot 失败时整个 RUN 失败（否则 tee 会吞掉退出码）
+RUN set -eo pipefail \
     && mkdir -p /out \
-    && godot --headless --import 2>&1 | tail -20 || true \
+    && echo "==> 1/3 导入资源..." \
+    && godot --headless --import 2>&1 | tail -30 || echo "import 警告（可忽略）" \
+    && echo "==> 2/3 导出 Web 版..." \
     && godot --headless --export-release "Web" /out/index.html 2>&1 | tee /tmp/export.log \
-    && echo "==> 导出产物列表:" \
-    && ls -la /out/
+    && echo "==> 3/3 检查导出产物:" \
+    && ls -la /out/ \
+    && test -f /out/index.html || (echo "❌ index.html 未生成，导出失败" && cat /tmp/export.log && exit 1)
 
 # ===== Stage 2: HTTP 静态服务 =====
 FROM python:3.12-slim
