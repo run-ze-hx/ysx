@@ -36,6 +36,13 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/icon="res://assets/art/icon/icon.png"
 
+[gui]
+
+# 默认字体：思源黑体（含中文全字符），修复 Web 导出乱码
+# 下载地址：https://github.com/adobe-fonts/source-han-sans/releases
+# 文件位置：project/assets/fonts/SourceHanSansSC-Regular.otf
+theme/custom_font="res://assets/fonts/SourceHanSansSC-Regular.otf"
+
 [input]
 
 ui_left={
