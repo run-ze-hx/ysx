@@ -24,28 +24,35 @@ func _ready() -> void:
 
 
 func _load_button_textures() -> void:
-	var paths := {
-		"primary_normal": "res://assets/art/ui/buttons/btn_primary_normal.png",
-		"primary_hover": "res://assets/art/ui/buttons/btn_primary_hover.png",
-		"primary_pressed": "res://assets/art/ui/buttons/btn_primary_pressed.png",
-		"primary_disabled": "res://assets/art/ui/buttons/btn_primary_disabled.png",
-		"secondary_normal": "res://assets/art/ui/buttons/btn_secondary_normal.png",
-		"secondary_hover": "res://assets/art/ui/buttons/btn_secondary_hover.png",
-		"secondary_pressed": "res://assets/art/ui/buttons/btn_secondary_pressed.png",
-		"secondary_disabled": "res://assets/art/ui/buttons/btn_secondary_disabled.png",
-		"danger_normal": "res://assets/art/ui/buttons/btn_danger_normal.png",
-		"danger_hover": "res://assets/art/ui/buttons/btn_danger_hover.png",
-		"large_normal": "res://assets/art/ui/buttons/btn_large_normal.png",
-		"large_hover": "res://assets/art/ui/buttons/btn_large_hover.png",
-		"small_normal": "res://assets/art/ui/buttons/btn_small_normal.png",
-		"small_hover": "res://assets/art/ui/buttons/btn_small_hover.png",
+	# 实际美术资源只有 btn_gold（主按钮）和 btn_all（次/通用按钮）
+	# 14 个逻辑 key 映射到这两个文件，按类型复用
+	var gold_path := "res://assets/art/ui/btn_gold.png"
+	var all_path := "res://assets/art/ui/btn_all.png"
+	var gold_tex: Texture2D = load(gold_path) as Texture2D
+	var all_tex: Texture2D = load(all_path) as Texture2D
+	if not gold_tex:
+		push_warning("[UITheme] 无法加载按钮纹理: %s" % gold_path)
+	if not all_tex:
+		push_warning("[UITheme] 无法加载按钮纹理: %s" % all_path)
+	var mapping := {
+		"primary_normal": gold_tex,
+		"primary_hover": gold_tex,
+		"primary_pressed": gold_tex,
+		"primary_disabled": gold_tex,
+		"secondary_normal": all_tex,
+		"secondary_hover": all_tex,
+		"secondary_pressed": all_tex,
+		"secondary_disabled": all_tex,
+		"danger_normal": all_tex,
+		"danger_hover": all_tex,
+		"large_normal": gold_tex,
+		"large_hover": gold_tex,
+		"small_normal": all_tex,
+		"small_hover": all_tex,
 	}
-	for key: String in paths:
-		var tex: Texture2D = load(paths[key])
-		if tex:
-			btn_textures[key] = tex
-		else:
-			push_warning("[UITheme] 无法加载按钮纹理: %s" % paths[key])
+	for key: String in mapping:
+		if mapping[key] != null:
+			btn_textures[key] = mapping[key]
 
 
 ## 获取主按钮 StyleBox（使用纹理）

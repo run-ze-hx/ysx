@@ -23,14 +23,14 @@ func _ready() -> void:
 
 
 func load_all_content() -> void:
-	_load_directory("data/cards", cards)
-	_load_directory("data/enemies", enemies)
-	_load_directory("data/relics", relics)
-	_load_directory("data/techniques", techniques)
-	_load_directory("data/elixirs", elixirs)
-	_load_directory("data/spirits", spirits)
-	_load_directory("data/events", events)
-	_load_directory("data/realms", realms)
+	_load_directory("res://data/cards", cards)
+	_load_directory("res://data/enemies", enemies)
+	_load_directory("res://data/relics", relics)
+	_load_directory("res://data/techniques", techniques)
+	_load_directory("res://data/elixirs", elixirs)
+	_load_directory("res://data/spirits", spirits)
+	_load_directory("res://data/events", events)
+	_load_directory("res://data/realms", realms)
 
 
 func _load_directory(dir_path: String, target_dict: Dictionary) -> void:
