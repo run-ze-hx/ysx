@@ -103,6 +103,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # COOP/COEP：Godot Web 多线程模板需要；nothreads 模板加上也不影响
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        # 强制 index.html 不缓存，避免 CNB 推新镜像后浏览器还加载旧版本
+        if self.path == "/" or self.path.endswith("index.html"):
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
         super().end_headers()
 
     def guess_type(self, path):
