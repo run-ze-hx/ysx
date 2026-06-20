@@ -12,10 +12,27 @@ func _ready() -> void:
 
 
 func _setup_ui() -> void:
-	UITheme.style_as_primary(new_game_btn)
+	# 封面两个按钮只保留文字，去掉所有背景/边框/圆角
+	_make_text_only(new_game_btn)
 	new_game_btn.add_theme_font_size_override("font_size", 32)
-	UITheme.style_as_danger(quit_btn)
+	new_game_btn.add_theme_color_override("font_color", Color(0.95, 0.88, 0.68, 1))
+	new_game_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	new_game_btn.add_theme_color_override("font_pressed_color", Color(0.8, 0.7, 0.5, 1))
+	_make_text_only(quit_btn)
 	quit_btn.add_theme_font_size_override("font_size", 32)
+	quit_btn.add_theme_color_override("font_color", Color(0.85, 0.6, 0.6, 1))
+	quit_btn.add_theme_color_override("font_hover_color", Color(1, 0.8, 0.8, 1))
+	quit_btn.add_theme_color_override("font_pressed_color", Color(0.7, 0.5, 0.5, 1))
+
+
+func _make_text_only(btn: Button) -> void:
+	# 四种状态全用空 StyleBox，只留文字
+	var empty := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", empty)
+	btn.add_theme_stylebox_override("hover", empty)
+	btn.add_theme_stylebox_override("pressed", empty)
+	btn.add_theme_stylebox_override("disabled", empty)
+	btn.add_theme_stylebox_override("focus", empty)
 
 
 func _connect_signals() -> void:
