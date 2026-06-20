@@ -5,7 +5,7 @@
   "max_hp": 24,
   "ai": "aggressive",
   "sprite": "res://assets/art/enemy/fengmo.png",
-  "bg": "res://assets/art/bg/wind_peak.png",
+  "bg": "res://assets/art/bg/wind_peak.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 7, "target": "PLAYER", "display": "风刃切割 7"},
     {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "狂风连斩 5"},

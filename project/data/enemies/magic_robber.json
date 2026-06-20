@@ -2,6 +2,7 @@
 	"id": "magic_robber",
 	"name": "魔修劫雷",
 	"max_hp": 80,
+	"bg": "res://assets/art/bg/breakthrough_storm.jpg",
 	"intents": [
 		{"kind": "ATTACK", "amount": 12, "display": "⚡ 雷劈 12"},
 		{"kind": "ATTACK", "amount": 15, "display": "⚡ 魔焰 15"},

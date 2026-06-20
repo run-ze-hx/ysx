@@ -5,7 +5,7 @@
   "max_hp": 36,
   "ai": "aggressive",
   "sprite": "res://assets/art/enemy/shixianggui.png",
-  "bg": "res://assets/art/bg/ruined_temple.png",
+  "bg": "res://assets/art/bg/ruined_temple.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 10, "target": "PLAYER", "display": "石拳重击 10"},
     {"kind": "DEFEND", "amount": 6, "target": "SELF", "display": "石化护甲 6"},

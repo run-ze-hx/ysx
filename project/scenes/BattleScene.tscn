@@ -243,14 +243,17 @@ grow_horizontal = 2
 text = "战斗胜利！"
 horizontal_alignment = 1
 
-[node name="ResultDetails" type="Label" parent="ResultPanel" unique_id=13435860]
+[node name="ResultDetails" type="RichTextLabel" parent="ResultPanel" unique_id=13435860]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
+offset_left = -240.0
 offset_top = 85.0
+offset_right = 240.0
 offset_bottom = 220.0
 grow_horizontal = 2
+bbcode_enabled = true
 text = "获得灵气: 10"
 horizontal_alignment = 1
 

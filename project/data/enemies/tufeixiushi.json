@@ -5,7 +5,7 @@
   "max_hp": 34,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/tufeixiushi.png",
-  "bg": "res://assets/art/bg/wild_path.png",
+  "bg": "res://assets/art/bg/ruined_temple.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 6, "target": "PLAYER", "display": "短刀突刺 6"},
     {"kind": "BUFF", "amount": 3, "target": "SELF", "display": "蓄力强化 +3力量"},

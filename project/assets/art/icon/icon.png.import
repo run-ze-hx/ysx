@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxssggoa5j6da"
-path="res://.godot/imported/swamp_night.png-e0b01ad6a3ae3269b6ee667030dab9f1.ctex"
+uid="uid://b652mdeexapcj"
+path="res://.godot/imported/icon.png-2ebf85bb5c4d7732139640110c4cf27a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/bg/swamp_night.png"
-dest_files=["res://.godot/imported/swamp_night.png-e0b01ad6a3ae3269b6ee667030dab9f1.ctex"]
+source_file="res://assets/art/icon/icon.png"
+dest_files=["res://.godot/imported/icon.png-2ebf85bb5c4d7732139640110c4cf27a.ctex"]
 
 [params]
 

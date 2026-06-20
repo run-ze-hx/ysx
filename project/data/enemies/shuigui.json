@@ -5,7 +5,7 @@
   "max_hp": 30,
   "ai": "defensive",
   "sprite": "res://assets/art/enemy/shuigui.png",
-  "bg": "res://assets/art/bg/swamp_night.png",
+  "bg": "res://assets/art/bg/swamp_night.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "寒水侵袭 5"},
     {"kind": "DEFEND", "amount": 6, "target": "SELF", "display": "水雾遮蔽 6"},

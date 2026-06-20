@@ -37,6 +37,8 @@ func _setup_ui() -> void:
 	# RichTextLabel 用 normal_font_size 才生效（普通 font_size 在 RichTextLabel 上无效）
 	text_label.add_theme_font_size_override("normal_font_size", 36)
 	text_label.add_theme_font_size_override("bold_font_size", 36)
+	# RichTextLabel 用 default_color 覆盖默认文字颜色
+	text_label.add_theme_color_override("default_color", Color(0.9, 0.8, 0.5, 1))
 	speaker_label.add_theme_font_size_override("font_size", 40)
 	speaker_label.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5, 1))
 	continue_hint.add_theme_font_size_override("font_size", 22)
@@ -396,7 +398,12 @@ func _end_event() -> void:
 	if event_id == "post_breakthrough_fail":
 		get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 		return
-	
+
+	# 最终boss通关剧情播完，弹结算面板（返回主菜单 / 退出游戏）
+	if event_id == "post_boss":
+		_show_endgame_panel()
+		return
+
 	# 检查是否需要转入战斗（pre_boss事件后）
 	if GameState.variables.has("post_boss_enemy"):
 		GameState.next_enemy_id = GameState.variables.get("post_boss_enemy", "")
@@ -404,5 +411,93 @@ func _end_event() -> void:
 		GameState.variables.erase("post_boss_enemy")
 		get_tree().change_scene_to_file("res://scenes/BattleScene.tscn")
 		return
-	
+
 	get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
+
+
+## 最终boss通关后的结算面板：黑色弹窗 + 金色按钮（返回主菜单 / 退出游戏）
+func _show_endgame_panel() -> void:
+	# 隐藏继续提示，防止点击穿透推进剧情
+	continue_hint.visible = false
+	choices_container.visible = false
+
+	# 半透明黑色遮罩
+	var overlay := ColorRect.new()
+	overlay.name = "EndgameOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0, 0, 0, 0.85)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+
+	# 居中黑色面板
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(560, 280)
+	panel.position = -panel.custom_minimum_size / 2.0
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0, 0, 0, 0.95)
+	panel_style.border_color = Color(0.91, 0.84, 0.64, 1)
+	panel_style.set_border_width_all(3)
+	panel_style.set_corner_radius_all(18)
+	panel_style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	overlay.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 22)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(vbox)
+
+	var gold := Color(0.91, 0.84, 0.64, 1)
+	var title := Label.new()
+	title.text = "★ 通关·筑基已成 ★"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", gold)
+	vbox.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "这一世，你已在练气之境刻下了自己的名字。"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 20)
+	subtitle.add_theme_color_override("font_color", Color(0.85, 0.80, 0.65, 0.9))
+	vbox.add_child(subtitle)
+
+	var btn_home := _make_endgame_button("返回游戏主菜单")
+	btn_home.pressed.connect(func():
+		get_tree().change_scene_to_file("res://scenes/BootScene.tscn")
+	)
+	vbox.add_child(btn_home)
+
+	var btn_quit := _make_endgame_button("退出游戏")
+	btn_quit.pressed.connect(func():
+		get_tree().quit()
+	)
+	vbox.add_child(btn_quit)
+
+
+## 结算面板按钮：黑底金字
+func _make_endgame_button(label_text: String) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(0, 56)
+	var gold := Color(0.91, 0.84, 0.64, 1)
+	var style_normal := StyleBoxFlat.new()
+	style_normal.bg_color = Color(0, 0, 0, 0.9)
+	style_normal.border_color = Color(0.91, 0.84, 0.64, 0.8)
+	style_normal.set_border_width_all(2)
+	style_normal.set_corner_radius_all(10)
+	style_normal.set_content_margin_all(12)
+	var style_hover := style_normal.duplicate()
+	style_hover.bg_color = Color(0.12, 0.10, 0.05, 0.95)
+	style_hover.border_color = gold
+	var style_pressed := style_normal.duplicate()
+	style_pressed.bg_color = Color(0.20, 0.16, 0.08, 1)
+	btn.add_theme_stylebox_override("normal", style_normal)
+	btn.add_theme_stylebox_override("hover", style_hover)
+	btn.add_theme_stylebox_override("pressed", style_pressed)
+	btn.add_theme_font_size_override("font_size", 24)
+	btn.add_theme_color_override("font_color", gold)
+	btn.add_theme_color_override("font_hover_color", gold)
+	btn.add_theme_color_override("font_pressed_color", gold)
+	return btn

@@ -5,7 +5,7 @@
   "max_hp": 40,
   "ai": "defensive",
   "sprite": "res://assets/art/enemy/shujing.png",
-  "bg": "res://assets/art/bg/ancient_forest.png",
+  "bg": "res://assets/art/bg/swamp_night.jpg",
   "intents": [
     {"kind": "DEFEND", "amount": 8, "target": "SELF", "display": "树皮硬化 8"},
     {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "枝鞭横扫 5"},

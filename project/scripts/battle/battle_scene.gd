@@ -16,7 +16,7 @@ extends Control
 @onready var battle_log: RichTextLabel = $CardArea/BattleLog
 @onready var result_panel: Panel = $ResultPanel
 @onready var result_title: Label = $ResultPanel/ResultTitle
-@onready var result_details: Label = $ResultPanel/ResultDetails
+@onready var result_details: RichTextLabel = $ResultPanel/ResultDetails
 @onready var continue_btn: Button = $ResultPanel/ContinueBtn
 @onready var elixir_btn: Button = $CardArea/ElixirButton
 @onready var battle_area: Control = $BattleArea
@@ -1642,8 +1642,8 @@ func _on_battle_victory() -> void:
 
 	result_title.text = "⚔ 战斗胜利！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
-	# 复位详情文字颜色（避免上一局失败的红色残留）
-	result_details.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
+	# RichTextLabel 用 default_color 设置默认文字颜色（font_color 在 RichTextLabel 上无效）
+	result_details.add_theme_color_override("default_color", Color(0.94, 0.90, 0.80, 1))
 	var details = "获得灵气: +%d\n经验值: +%d%s\n恢复HP: +%d\n" % [lingqi_gained, exp_gained, (" [color=gold]★ 升级 Lv.%d！[/color]" % GameState.player_level if levels_gained > 0 else ""), heal_amount]
 
 	var dropped_cards: Array = drops_data.get("cards", [])
@@ -1693,8 +1693,8 @@ func _on_battle_defeat() -> void:
 	# 取消逃跑机制：战斗失败直接死亡
 	result_title.text = "☠ 战斗失败！"
 	result_title.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
-	# ResultDetails 是 Label 不解析 BBCode，直接去掉[color]标签并把整段染红
-	result_details.add_theme_color_override("font_color", Color(1, 0.4, 0.4))
+	# 失败详情：RichTextLabel 用 default_color 把整段染红
+	result_details.add_theme_color_override("default_color", Color(1, 0.4, 0.4))
 	var details = "彻底陨落！此生至此。\n\n道阻且长，重头再来。"
 	result_details.text = details
 	GameState.is_dead = true

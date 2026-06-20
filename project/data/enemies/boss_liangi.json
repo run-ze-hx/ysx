@@ -5,7 +5,7 @@
   "max_hp": 500,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/boss_liangi.png",
-  "bg": "res://assets/art/bg/breakthrough_storm.png",
+  "bg": "res://assets/art/bg/breakthrough_storm.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 25, "target": "PLAYER", "display": "灵气冲击 25"},
     {"kind": "DEFEND", "amount": 30, "target": "SELF", "display": "灵压护壁 30"},

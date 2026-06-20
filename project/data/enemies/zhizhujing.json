@@ -5,7 +5,7 @@
   "max_hp": 32,
   "ai": "defensive",
   "sprite": "res://assets/art/enemy/zhizhujing.png",
-  "bg": "res://assets/art/bg/cave_dark.png",
+  "bg": "res://assets/art/bg/evil_cave.jpg",
   "intents": [
     {"kind": "DEFEND", "amount": 5, "target": "SELF", "display": "蛛网护体 5"},
     {"kind": "ATTACK", "amount": 4, "target": "PLAYER", "display": "毒丝缠绕 4"},

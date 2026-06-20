@@ -130,15 +130,26 @@ func _on_ambient_bell_tick() -> void:
 func start_ambient_bell() -> void:
 	if _ambient_bell_timer == null:
 		return
-	# 立即播放一次，再启动周期
-	_on_ambient_bell_tick()
 	if not _ambient_bell_timer.is_stopped():
 		return
+	if _bell_start_pending:
+		return
+	# 首次延迟2秒，期间若被 stop 取消则不再启动
+	_bell_start_pending = true
+	await get_tree().create_timer(2.0).timeout
+	if not _bell_start_pending:
+		return
+	_bell_start_pending = false
+	_on_ambient_bell_tick()
 	_ambient_bell_timer.start()
+
+## 首次钟声延迟标记（供 stop_ambient_bell 取消 await）
+var _bell_start_pending: bool = false
 
 
 ## 停止氛围钟声
 func stop_ambient_bell() -> void:
+	_bell_start_pending = false
 	if _ambient_bell_timer and not _ambient_bell_timer.is_stopped():
 		_ambient_bell_timer.stop()
 	if _ambient_bell_player and _ambient_bell_player.playing:

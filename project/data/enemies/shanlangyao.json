@@ -5,7 +5,7 @@
   "max_hp": 28,
   "ai": "aggressive",
   "sprite": "res://assets/art/enemy/shanlangyao.png",
-  "bg": "res://assets/art/bg/mountain_forest.png",
+  "bg": "res://assets/art/bg/wind_peak.jpg",
   "intents": [
     {"kind": "ATTACK", "amount": 6, "target": "PLAYER", "display": "撕咬 6"},
     {"kind": "BUFF", "amount": 2, "target": "SELF", "display": "狼群蓄力 +2力量"},
