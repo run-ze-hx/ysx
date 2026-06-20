@@ -1,6 +1,6 @@
 extends Node
 ## 仙侠风格 UI 主题管理器
-## 提供 StyleBox 和按钮样式，在所有场景中统一使用
+## 纯色 StyleBoxFlat，不使用任何按钮纹理
 
 # 颜色常量
 const COLOR_BG_DARK := Color(0.05, 0.04, 0.08, 1)
@@ -15,123 +15,156 @@ const COLOR_TEXT_GOLD := Color(0.91, 0.84, 0.64, 1)
 const COLOR_TEXT_LIGHT := Color(0.91, 0.89, 0.86, 1)
 const COLOR_TEXT_DARK := Color(0.10, 0.16, 0.20, 1)
 
-# 按钮纹理
-var btn_textures: Dictionary = {}
+const FONT_PATH := "res://assets/fonts/main-font.ttf"
 
 
 func _ready() -> void:
-	_load_button_textures()
+	_apply_default_font()
 
 
-func _load_button_textures() -> void:
-	# 实际美术资源只有 btn_gold（主按钮）和 btn_all（次/通用按钮）
-	# 14 个逻辑 key 映射到这两个文件，按类型复用
-	var gold_path := "res://assets/art/ui/btn_gold.png"
-	var all_path := "res://assets/art/ui/btn_all.png"
-	var gold_tex: Texture2D = load(gold_path) as Texture2D
-	var all_tex: Texture2D = load(all_path) as Texture2D
-	if not gold_tex:
-		push_warning("[UITheme] 无法加载按钮纹理: %s" % gold_path)
-	if not all_tex:
-		push_warning("[UITheme] 无法加载按钮纹理: %s" % all_path)
-	var mapping := {
-		"primary_normal": gold_tex,
-		"primary_hover": gold_tex,
-		"primary_pressed": gold_tex,
-		"primary_disabled": gold_tex,
-		"secondary_normal": all_tex,
-		"secondary_hover": all_tex,
-		"secondary_pressed": all_tex,
-		"secondary_disabled": all_tex,
-		"danger_normal": all_tex,
-		"danger_hover": all_tex,
-		"large_normal": gold_tex,
-		"large_hover": gold_tex,
-		"small_normal": all_tex,
-		"small_hover": all_tex,
+## 显式加载中文字体并设为全局默认
+## project.godot 的 gui/theme/custom_font 在某些场景下不生效，
+## 这里在 UITheme autoload 启动时强制套到 root 窗口的 theme 上
+func _apply_default_font() -> void:
+	var font: Font = load(FONT_PATH) as Font
+	if font == null:
+		push_warning("[UITheme] 默认字体加载失败: %s" % FONT_PATH)
+		return
+	var theme := Theme.new()
+	theme.default_font = font
+	# 覆盖常见 Control 类型的字体（Button/Label/LineEdit 等）
+	for type_name in ["Button", "Label", "LineEdit", "RichTextLabel", "CheckBox", "OptionButton"]:
+		theme.set_font("font", type_name, font)
+	get_tree().root.theme = theme
+	print("[UITheme] 默认字体已应用: %s" % FONT_PATH)
+
+
+## 通用 StyleBoxFlat 构造（纯色填充 + 边框 + 圆角，不用图片）
+func _make_flat_style(bg: Color, border: Color, font_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(8)
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+
+func _make_button_styles(bg_normal: Color, bg_hover: Color, bg_pressed: Color, border: Color) -> Dictionary:
+	return {
+		"normal": _make_flat_style(bg_normal, border, COLOR_TEXT_DARK),
+		"hover": _make_flat_style(bg_hover, border, COLOR_TEXT_DARK),
+		"pressed": _make_flat_style(bg_pressed, border, COLOR_TEXT_DARK),
+		"disabled": _make_flat_style(Color(0.3, 0.3, 0.3, 0.7), border, Color(0.5, 0.5, 0.5, 0.7)),
 	}
-	for key: String in mapping:
-		if mapping[key] != null:
-			btn_textures[key] = mapping[key]
 
 
-## 获取主按钮 StyleBox（使用纹理）
-func get_primary_button_style() -> StyleBoxTexture:
-	return _make_tex_style("primary_normal")
+var _primary_styles: Dictionary = {}
+var _secondary_styles: Dictionary = {}
+var _danger_styles: Dictionary = {}
+var _large_styles: Dictionary = {}
+var _small_styles: Dictionary = {}
 
 
-## 获取次按钮 StyleBox
-func get_secondary_button_style() -> StyleBoxTexture:
-	return _make_tex_style("secondary_normal")
+func _get_primary_styles() -> Dictionary:
+	if _primary_styles.is_empty():
+		_primary_styles = _make_button_styles(
+			COLOR_PRIMARY_GRAD_BOT, COLOR_PRIMARY_GRAD_TOP, Color(0.5, 0.4, 0.2, 1),
+			Color(0.91, 0.84, 0.64, 1))
+	return _primary_styles
 
 
-## 获取危险按钮 StyleBox
-func get_danger_button_style() -> StyleBoxTexture:
-	return _make_tex_style("danger_normal")
+func _get_secondary_styles() -> Dictionary:
+	if _secondary_styles.is_empty():
+		_secondary_styles = _make_button_styles(
+			COLOR_SECONDARY_BG, Color(0.25, 0.2, 0.35, 1), Color(0.1, 0.08, 0.18, 1),
+			COLOR_PANEL_BORDER)
+	return _secondary_styles
 
 
-## 获取大型按钮 StyleBox
-func get_large_button_style() -> StyleBoxTexture:
-	return _make_tex_style("large_normal")
+func _get_danger_styles() -> Dictionary:
+	if _danger_styles.is_empty():
+		_danger_styles = _make_button_styles(
+			COLOR_DANGER_GRAD_BOT, COLOR_DANGER_GRAD_TOP, Color(0.4, 0.1, 0.1, 1),
+			Color(1.0, 0.6, 0.6, 1))
+	return _danger_styles
 
 
-## 获取小型按钮 StyleBox
-func get_small_button_style() -> StyleBoxTexture:
-	return _make_tex_style("small_normal")
+func _get_large_styles() -> Dictionary:
+	if _large_styles.is_empty():
+		_large_styles = _make_button_styles(
+			COLOR_PRIMARY_GRAD_BOT, COLOR_PRIMARY_GRAD_TOP, Color(0.5, 0.4, 0.2, 1),
+			Color(0.91, 0.84, 0.64, 1))
+	return _large_styles
 
 
-## 为指定按钮应用主按钮样式
+func _get_small_styles() -> Dictionary:
+	if _small_styles.is_empty():
+		_small_styles = _make_button_styles(
+			COLOR_SECONDARY_BG, Color(0.25, 0.2, 0.35, 1), Color(0.1, 0.08, 0.18, 1),
+			COLOR_PANEL_BORDER)
+	return _small_styles
+
+
+## 为指定按钮应用主按钮样式（金色）
 func style_as_primary(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", get_primary_button_style())
-	btn.add_theme_stylebox_override("hover", _make_tex_style("primary_hover"))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style("primary_pressed"))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style("primary_disabled"))
+	var s := _get_primary_styles()
+	btn.add_theme_stylebox_override("normal", s["normal"])
+	btn.add_theme_stylebox_override("hover", s["hover"])
+	btn.add_theme_stylebox_override("pressed", s["pressed"])
+	btn.add_theme_stylebox_override("disabled", s["disabled"])
 	btn.add_theme_color_override("font_color", COLOR_TEXT_DARK)
 	btn.add_theme_color_override("font_hover_color", COLOR_TEXT_DARK)
 	btn.add_theme_color_override("font_pressed_color", COLOR_TEXT_DARK)
 	btn.add_theme_color_override("font_disabled_color", Color(0.5, 0.5, 0.5, 0.7))
 
 
-## 为指定按钮应用次按钮样式
+## 为指定按钮应用次按钮样式（深色）
 func style_as_secondary(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", get_secondary_button_style())
-	btn.add_theme_stylebox_override("hover", _make_tex_style("secondary_hover"))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style("secondary_pressed"))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style("secondary_disabled"))
+	var s := _get_secondary_styles()
+	btn.add_theme_stylebox_override("normal", s["normal"])
+	btn.add_theme_stylebox_override("hover", s["hover"])
+	btn.add_theme_stylebox_override("pressed", s["pressed"])
+	btn.add_theme_stylebox_override("disabled", s["disabled"])
 	btn.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
 	btn.add_theme_color_override("font_hover_color", COLOR_TEXT_LIGHT)
 	btn.add_theme_color_override("font_pressed_color", COLOR_TEXT_GOLD)
 	btn.add_theme_color_override("font_disabled_color", Color(0.5, 0.5, 0.5, 0.7))
 
 
-## 为指定按钮应用危险按钮样式
+## 为指定按钮应用危险按钮样式（红色）
 func style_as_danger(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", get_danger_button_style())
-	btn.add_theme_stylebox_override("hover", _make_tex_style("danger_hover"))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style("danger_normal"))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style("danger_normal"))
+	var s := _get_danger_styles()
+	btn.add_theme_stylebox_override("normal", s["normal"])
+	btn.add_theme_stylebox_override("hover", s["hover"])
+	btn.add_theme_stylebox_override("pressed", s["pressed"])
+	btn.add_theme_stylebox_override("disabled", s["disabled"])
 	btn.add_theme_color_override("font_color", Color(1.0, 0.91, 0.91, 1))
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_pressed_color", Color(0.9, 0.8, 0.8, 1))
 
 
-## 为指定按钮应用大型按钮样式
+## 为指定按钮应用大型按钮样式（同 primary，留给调用方调字体大小）
 func style_as_large(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", get_large_button_style())
-	btn.add_theme_stylebox_override("hover", _make_tex_style("large_hover"))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style("large_normal"))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style("large_normal"))
+	var s := _get_large_styles()
+	btn.add_theme_stylebox_override("normal", s["normal"])
+	btn.add_theme_stylebox_override("hover", s["hover"])
+	btn.add_theme_stylebox_override("pressed", s["pressed"])
+	btn.add_theme_stylebox_override("disabled", s["disabled"])
 	btn.add_theme_color_override("font_color", COLOR_TEXT_DARK)
 	btn.add_theme_color_override("font_hover_color", COLOR_TEXT_DARK)
 	btn.add_theme_color_override("font_pressed_color", COLOR_TEXT_DARK)
 
 
-## 为指定按钮应用小型按钮样式
+## 为指定按钮应用小型按钮样式（同 secondary）
 func style_as_small(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", get_small_button_style())
-	btn.add_theme_stylebox_override("hover", _make_tex_style("small_hover"))
-	btn.add_theme_stylebox_override("pressed", _make_tex_style("small_normal"))
-	btn.add_theme_stylebox_override("disabled", _make_tex_style("small_normal"))
+	var s := _get_small_styles()
+	btn.add_theme_stylebox_override("normal", s["normal"])
+	btn.add_theme_stylebox_override("hover", s["hover"])
+	btn.add_theme_stylebox_override("pressed", s["pressed"])
+	btn.add_theme_stylebox_override("disabled", s["disabled"])
 	btn.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
 	btn.add_theme_color_override("font_hover_color", COLOR_TEXT_LIGHT)
 	btn.add_theme_color_override("font_pressed_color", COLOR_TEXT_GOLD)
@@ -160,20 +193,3 @@ func get_panel_style() -> StyleBoxFlat:
 ## 为面板应用仙侠样式
 func style_panel(panel: Panel) -> void:
 	panel.add_theme_stylebox_override("panel", get_panel_style())
-
-
-func _make_tex_style(key: String) -> StyleBoxTexture:
-	var style := StyleBoxTexture.new()
-	if btn_textures.has(key):
-		style.texture = btn_textures[key]
-	# 九宫格切分：让按钮纹理可拉伸
-	style.texture_margin_left = 12
-	style.texture_margin_right = 12
-	style.texture_margin_top = 10
-	style.texture_margin_bottom = 10
-	style.expand_margin_left = 4
-	style.expand_margin_right = 4
-	style.expand_margin_top = 2
-	style.expand_margin_bottom = 2
-	style.modulate_color = Color.WHITE
-	return style
