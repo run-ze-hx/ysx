@@ -151,16 +151,17 @@ $:
     - runner:
         cpus: 16
       services:
+        # docker service 必须写在 vscode 前面，launch 才能用 docker 命令
         - docker
-        - vscode
-      options:
-        onlyPreview: true
-        # 单行命令：YAML plain 标量里反斜杠会被当字面字符，必须压成一行
-        # 用 -p 8080:8080 而非 --network host（CNB 沙箱里 host 模式不生效）
-        # 显式追加 python /app/serve.py 强制使用我们的 CMD，防止被任何默认 entrypoint 覆盖
-        launch: docker run -d -p 8080:8080 -e PORT=8080 --restart unless-stopped ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest python /app/serve.py
-        keepAliveTimeout: 3600000
-        daemon: true
+        - name: vscode
+          options:
+            onlyPreview: true
+            # ⚠️ CNB onlyPreview 固定代理开发环境的 8686 端口（官方文档强制要求）
+            # 容器内 serve.py 监听 8080，通过 -p 8686:8080 桥接到开发环境的 8686
+            # 显式追加 python /app/serve.py 强制使用我们的 CMD
+            launch: docker run -d -p 8686:8080 -e PORT=8080 --restart unless-stopped ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest python /app/serve.py
+            keepAliveTimeout: 3600000
+            daemon: true
 
 # ===== 构建流水线 =====
 main:
