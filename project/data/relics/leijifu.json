@@ -2,6 +2,7 @@
 	"id": "leijifu",
 	"name": "雷击符",
 	"description": "每3回合可使用：造成8点雷伤",
+	"shop_price": 140,
 	"flavor_text": "雷击符篆，引天雷之力。",
 	"type": "ACTIVE",
 	"passive_effects": [],

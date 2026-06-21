@@ -2,6 +2,7 @@
 	"id": "wuxingqi",
 	"name": "五行旗",
 	"description": "首次受到的伤害减半",
+	"shop_price": 200,
 	"flavor_text": "五行之力护体。",
 	"type": "PASSIVE",
 	"passive_effects": [

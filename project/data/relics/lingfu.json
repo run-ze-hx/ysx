@@ -2,6 +2,7 @@
 	"id": "lingfu",
 	"name": "灵符",
 	"description": "每回合+1真元",
+	"shop_price": 80,
 	"flavor_text": "一张古老灵符，蕴含灵力。",
 	"type": "PASSIVE",
 	"passive_effects": [

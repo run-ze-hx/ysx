@@ -2,6 +2,7 @@
 	"id": "yupei",
 	"name": "玉佩",
 	"description": "每回合多抽1张牌",
+	"shop_price": 80,
 	"flavor_text": "温润如玉的灵佩，增强灵觉。",
 	"type": "PASSIVE",
 	"passive_effects": [

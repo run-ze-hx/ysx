@@ -989,7 +989,7 @@ func _generate_shop_inventory() -> void:
 		available_relics.remove_at(idx)
 		shop_inventory.append({
 			"type": "relic", "id": relic_id,
-			"price": relic.get("shop_price", RNGService.randi_range(60, 150)),
+			"price": int(relic.get("shop_price", 80)),
 			"name": str(relic.get("name", "?")),
 			"desc": str(relic.get("description", "?"))
 		})
@@ -1012,10 +1012,29 @@ func _generate_shop_inventory() -> void:
 		available_cards.remove_at(idx)
 		shop_inventory.append({
 			"type": "card", "id": card_id,
-			"price": RNGService.randi_range(30, 80),
+			"price": _get_card_price(card),
 			"name": str(card.get("name", "?")),
 			"desc": str(card.get("description", "?"))
 		})
+
+
+## 卡牌定价：按费用 × 稀有度查表（与设计文档 1.3 一致）
+func _get_card_price(card: Dictionary) -> int:
+	var cost: int = int(card.get("cost", 1))
+	var rarity: String = str(card.get("rarity", "COMMON"))
+	if cost == 0:
+		return 90 if rarity == "RARE" else 35
+	elif cost == 1:
+		if rarity == "COMMON":
+			return 40
+		return 55  # UNCOMMON / RARE
+	elif cost == 2:
+		if rarity == "RARE":
+			return 95
+		return 75  # COMMON / UNCOMMON
+	elif cost >= 3:
+		return 110
+	return 80  # 兜底
 
 
 func _display_shop_items() -> void:
