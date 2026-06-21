@@ -1,0 +1,15 @@
+{
+  "id": "hanshuangzhen",
+  "name": "寒霜阵",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "water",
+  "cost": 2,
+  "description": "造成3点水属性伤害，冰冻敌人1回合",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY", "damage_type": "water"},
+    {"kind": "APPLY_DEBUFF", "amount": 1, "target": "ENEMY", "debuff_id": "bingdong"}
+  ],
+  "exhaust": false,
+  "illustration": "res://assets/art/card/hanshuangzhen.png"
+}

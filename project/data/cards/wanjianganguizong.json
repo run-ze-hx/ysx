@@ -1,0 +1,14 @@
+{
+  "id": "wanjianganguizong",
+  "name": "万剑归宗",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 3,
+  "description": "造成12点伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 12, "target": "ENEMY"}
+  ],
+  "exhaust": false,
+  "illustration": "res://assets/art/card/wanjianganguizong.png"
+}

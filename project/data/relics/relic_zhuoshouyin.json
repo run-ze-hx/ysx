@@ -1,0 +1,12 @@
+{
+  "id": "relic_zhuoshouyin",
+  "name": "灼手印记",
+  "tags": ["uncommon", "relic"],
+  "type": "PASSIVE",
+  "description": "攻击牌+2伤害",
+  "shop_price": 130,
+  "passive_effects": [
+    {"kind": "ATTACK_BONUS", "amount": 2}
+  ],
+  "illustration": "res://assets/art/relic/relic_zhuoshouyin.jpg"
+}

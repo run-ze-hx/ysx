@@ -1,0 +1,14 @@
+{
+  "id": "tianleijie",
+  "name": "天雷劫",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "lightning",
+  "cost": 3,
+  "description": "造成15点雷属性伤害（消耗）",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 15, "target": "ENEMY", "damage_type": "lightning"}
+  ],
+  "exhaust": true,
+  "illustration": "res://assets/art/card/tianleijie.png"
+}

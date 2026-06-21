@@ -1,0 +1,13 @@
+{
+  "id": "relic_shenyuanpei",
+  "name": "深元佩",
+  "tags": ["rare", "relic"],
+  "type": "PASSIVE",
+  "description": "每回合+1护盾，攻击牌+2伤害",
+  "shop_price": 180,
+  "passive_effects": [
+    {"kind": "BLOCK", "amount": 1, "target": "SELF", "trigger": "BATTLE_START"},
+    {"kind": "ATTACK_BONUS", "amount": 2}
+  ],
+  "illustration": "res://assets/art/relic/relic_shenyuanpei.jpg"
+}

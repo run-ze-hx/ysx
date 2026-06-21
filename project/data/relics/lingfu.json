@@ -8,5 +8,6 @@
 	"passive_effects": [
 		{"kind": "ADD_MANA_PER_TURN", "amount": 1}
 	],
-	"rarity": "COMMON"
+	"rarity": "COMMON",
+	"illustration": "res://assets/art/relic/lingfu.jpg"
 }

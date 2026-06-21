@@ -8,5 +8,6 @@
 	"passive_effects": [
 		{"kind": "LINGQI_PER_TURN", "amount": 1}
 	],
-	"rarity": "UNCOMMON"
+	"rarity": "UNCOMMON",
+	"illustration": "res://assets/art/relic/ningshenzhu.jpg"
 }

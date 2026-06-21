@@ -8,5 +8,6 @@
 	"passive_effects": [
 		{"kind": "FIRST_HIT_REDUCE", "amount": 50}
 	],
-	"rarity": "RARE"
+	"rarity": "RARE",
+	"illustration": "res://assets/art/relic/wuxingqi.jpg"
 }

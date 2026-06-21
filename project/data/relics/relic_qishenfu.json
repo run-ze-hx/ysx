@@ -1,0 +1,13 @@
+{
+  "id": "relic_qishenfu",
+  "name": "聚神符",
+  "tags": ["uncommon", "relic"],
+  "type": "PASSIVE",
+  "description": "每回合开始获得2点护盾，攻击牌+1伤害",
+  "shop_price": 100,
+  "passive_effects": [
+    {"kind": "BLOCK", "amount": 2, "target": "SELF", "trigger": "BATTLE_START"},
+    {"kind": "ATTACK_BONUS", "amount": 1}
+  ],
+  "illustration": "res://assets/art/relic/relic_qishenfu.jpg"
+}

@@ -3,7 +3,7 @@ extends Node
 ## 内容注册表 - 启动时加载所有游戏内容数据
 
 # 构建版本（每次发布手动 +1）—— 用于验证部署是否更新
-const BUILD_TAG := "v2026.06.20-build-3"
+const BUILD_TAG := "v2026.06.22-build-1"
 
 # -- 数据缓存 --
 var cards: Dictionary = {}       # id -> Dictionary
@@ -18,8 +18,10 @@ var realms: Dictionary = {}       # id -> Dictionary
 # 所有数据 JSON 的显式清单（兜底：DirAccess 在 PCK 导出里可能不可靠）
 const DATA_FILES: PackedStringArray = [
 		"res://data/cards/break_formation.json",
+		"res://data/cards/fengren.json",
 		"res://data/cards/fireball.json",
 		"res://data/cards/hanbingci.json",
+		"res://data/cards/hanshuangzhen.json",
 		"res://data/cards/huishenjue.json",
 		"res://data/cards/huoxing.json",
 		"res://data/cards/jinzhongzhao.json",
@@ -30,12 +32,16 @@ const DATA_FILES: PackedStringArray = [
 		"res://data/cards/ningshen.json",
 		"res://data/cards/pozhangzhou.json",
 		"res://data/cards/shehunshu.json",
+		"res://data/cards/shigugu.json",
 		"res://data/cards/spirit_strike.json",
 		"res://data/cards/taiqinghushen.json",
+		"res://data/cards/tianleijie.json",
 		"res://data/cards/tuci.json",
+		"res://data/cards/wanjianganguizong.json",
 		"res://data/cards/wuxinglunzhuan.json",
 		"res://data/cards/wuxingpo.json",
 		"res://data/cards/xuanwudun.json",
+		"res://data/cards/yuanqiiliuzhuan.json",
 		"res://data/elixirs/elixir_huilingdan.json",
 		"res://data/elixirs/elixir_julingdan.json",
 		"res://data/elixirs/elixir_tieguodan.json",
@@ -86,7 +92,13 @@ const DATA_FILES: PackedStringArray = [
 		"res://data/relics/ningshenzhu.json",
 		"res://data/relics/relic_ciyunjian.json",
 		"res://data/relics/relic_huxinyu.json",
+		"res://data/relics/relic_lieyanzhu.json",
 		"res://data/relics/relic_lingfu.json",
+		"res://data/relics/relic_qishenfu.json",
+		"res://data/relics/relic_shenyuanpei.json",
+		"res://data/relics/relic_tishou.json",
+		"res://data/relics/relic_zhuoshoujia.json",
+		"res://data/relics/relic_zhuoshouyin.json",
 		"res://data/relics/wuxingqi.json",
 		"res://data/relics/xuantiejian.json",
 		"res://data/relics/yupei.json",

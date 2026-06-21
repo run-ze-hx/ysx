@@ -1,0 +1,14 @@
+{
+  "id": "fengren",
+  "name": "风刃术",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "wind",
+  "cost": 1,
+  "description": "造成6点风属性伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 6, "target": "ENEMY", "damage_type": "wind"}
+  ],
+  "exhaust": false,
+  "illustration": "res://assets/art/card/fengren.png"
+}

@@ -8,5 +8,6 @@
 	"passive_effects": [
 		{"kind": "DRAW_EXTRA", "amount": 1}
 	],
-	"rarity": "COMMON"
+	"rarity": "COMMON",
+	"illustration": "res://assets/art/relic/yupei.jpg"
 }

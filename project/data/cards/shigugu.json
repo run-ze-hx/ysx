@@ -1,0 +1,14 @@
+{
+  "id": "shigugu",
+  "name": "蚀骨蛊",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "poison",
+  "cost": 1,
+  "description": "给敌人施加3层中毒",
+  "effects": [
+    {"kind": "APPLY_STATUS", "amount": 3, "target": "ENEMY", "status_id": "poison"}
+  ],
+  "exhaust": false,
+  "illustration": "res://assets/art/card/shigugu.png"
+}

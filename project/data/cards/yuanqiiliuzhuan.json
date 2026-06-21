@@ -1,0 +1,15 @@
+{
+  "id": "yuanqiiliuzhuan",
+  "name": "元气流转",
+  "type": "SKILL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "抽2张牌，获得1点真元",
+  "effects": [
+    {"kind": "DRAW", "amount": 2, "target": "SELF"},
+    {"kind": "ADD_MANA", "amount": 1, "target": "SELF"}
+  ],
+  "exhaust": false,
+  "illustration": "res://assets/art/card/yuanqiiliuzhuan.png"
+}
