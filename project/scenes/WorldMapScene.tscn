@@ -140,28 +140,42 @@ offset_top = 80.0
 offset_right = 1560.0
 offset_bottom = 600.0
 
+[node name="BackpackTitle" type="Label" parent="BackpackPanel"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 12.0
+offset_right = 1180.0
+offset_bottom = 46.0
+text = "百宝囊"
+horizontal_alignment = 1
+
 [node name="BackpackTabs" type="HBoxContainer" parent="BackpackPanel"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 15.0
+offset_top = 55.0
 offset_right = 1180.0
-offset_bottom = 55.0
+offset_bottom = 101.0
 theme_override_constants/separation = 10
 
-[node name="BackpackContent" type="Label" parent="BackpackPanel"]
+[node name="BackpackScroll" type="ScrollContainer" parent="BackpackPanel"]
 layout_mode = 1
 offset_left = 20.0
-offset_top = 65.0
+offset_top = 115.0
 offset_right = 1180.0
-offset_bottom = 480.0
-text = "背包内容"
+offset_bottom = 470.0
+
+[node name="BackpackList" type="VBoxContainer" parent="BackpackPanel/BackpackScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
 
 [node name="BackpackCloseBtn" type="Button" parent="BackpackPanel"]
 layout_mode = 1
-offset_left = 460.0
-offset_top = 470.0
-offset_right = 620.0
-offset_bottom = 500.0
+offset_left = 1060.0
+offset_top = 480.0
+offset_right = 1180.0
+offset_bottom = 510.0
 text = "关闭"
 
 [node name="ShopPanel" type="Panel" parent="."]

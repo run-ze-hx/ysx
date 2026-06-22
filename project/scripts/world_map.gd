@@ -15,8 +15,10 @@ extends Control
 @onready var detail_label: Label = $NodeDetailPanel/NodeDetailLabel
 @onready var enter_btn: Button = $NodeDetailPanel/EnterBtn
 @onready var backpack_panel: Panel = $BackpackPanel
+@onready var backpack_title: Label = $BackpackPanel/BackpackTitle
 @onready var backpack_tabs: HBoxContainer = $BackpackPanel/BackpackTabs
-@onready var backpack_content: Label = $BackpackPanel/BackpackContent
+@onready var backpack_scroll: ScrollContainer = $BackpackPanel/BackpackScroll
+@onready var backpack_list: VBoxContainer = $BackpackPanel/BackpackScroll/BackpackList
 @onready var backpack_close_btn: Button = $BackpackPanel/BackpackCloseBtn
 @onready var shop_panel: Panel = $ShopPanel
 @onready var shop_label: Label = $ShopPanel/ShopLabel
@@ -41,7 +43,7 @@ var shop_inventory: Array = []
 var rest_panel: Control = null
 
 # -- 背包当前tab --
-var current_tab: String = "techniques"
+var current_tab: String = "deck"
 
 # -- 黄皮纸配色 --
 const PARCHMENT_INK := Color(0.30, 0.20, 0.10, 1)
@@ -66,6 +68,7 @@ const NODE_ICON_PATHS := {
 	"EVENT": "res://assets/art/ui/map_nodes/event.png",
 	"REST": "res://assets/art/ui/map_nodes/rest.png",
 	"SHOP": "res://assets/art/ui/map_nodes/shop.png",
+	"TREASURE": "res://assets/art/ui/map_nodes/treasure.png",
 }
 var node_icon_textures: Dictionary = {}  # 懒加载缓存
 
@@ -89,7 +92,7 @@ const ELITE_ENEMIES := ["qianniansheyao", "xieuxiasanxiu"]
 
 # -- 列位置映射 (col -> x pixel in 1920 viewport) --
 const COL_X = {
-	0: 480, 1: 960, 2: 1440
+	0: 480, 0.5: 720, 1: 960, 1.5: 1200, 2: 1440
 }
 
 # -- 地图总层数 --
@@ -130,8 +133,8 @@ func _setup_ui() -> void:
 	detail_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail_title.add_theme_font_size_override("font_size", 22)
 	detail_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1))
-	backpack_content.add_theme_font_size_override("font_size", 14)
-	backpack_content.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 1))
+	backpack_title.add_theme_font_size_override("font_size", 22)
+	backpack_title.add_theme_color_override("font_color", REST_TEXT_GOLD)
 	UITheme.style_as_small(backpack_close_btn)
 	backpack_close_btn.add_theme_font_size_override("font_size", 16)
 	# 商店面板
@@ -141,7 +144,7 @@ func _setup_ui() -> void:
 	shop_close_btn.add_theme_font_size_override("font_size", 16)
 	_style_parchment_panel(info_panel)
 	_style_parchment_panel(detail_panel)
-	_style_glass_panel(backpack_panel)
+	_style_backpack_panel()
 	_style_parchment_panel(shop_panel)
 	_style_glass_panel(relic_equip_panel)
 	_apply_node_detail_glass_style()
@@ -938,10 +941,79 @@ func _refresh_map() -> void:
 		get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
 
 
-# --- 背包（3-tab） ---
+# --- 背包面板样式（黄皮纸 + 古铜金，与休息点一致）---
+func _style_backpack_panel() -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = REST_PANEL_BG
+	style.border_color = REST_PANEL_BORDER
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(16)
+	style.shadow_color = Color(0, 0, 0, 0.55)
+	style.shadow_size = 14
+	style.shadow_offset = Vector2(0, 6)
+	backpack_panel.add_theme_stylebox_override("panel", style)
+	backpack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+
+## Tab 按钮 StyleBox（normal / hover / active 三态）
+func _bp_tab_style(active: bool, hover: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	if active:
+		s.bg_color = Color(0.30, 0.26, 0.18, 0.95)
+		s.border_color = REST_PANEL_BORDER
+		s.set_border_width_all(2)
+	elif hover:
+		s.bg_color = Color(0.20, 0.24, 0.22, 0.85)
+		s.border_color = Color(REST_PANEL_BORDER.r, REST_PANEL_BORDER.g, REST_PANEL_BORDER.b, 0.7)
+		s.set_border_width_all(1)
+	else:
+		s.bg_color = Color(0.14, 0.18, 0.16, 0.7)
+		s.border_color = Color(REST_PANEL_BORDER_INNER.r, REST_PANEL_BORDER_INNER.g, REST_PANEL_BORDER_INNER.b, 0.45)
+		s.set_border_width_all(1)
+	s.set_corner_radius_all(8)
+	s.set_content_margin_all(8)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	return s
+
+
+## 卡片背景 StyleBox
+func _bp_make_card(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(6)
+	s.set_content_margin_all(10)
+	return s
+
+
+## 新增一张卡片到 backpack_list
+func _bp_add_card(border_color: Color) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bg := Color(0.10, 0.13, 0.15, 0.65)
+	card.add_theme_stylebox_override("panel", _bp_make_card(bg, border_color))
+	backpack_list.add_child(card)
+	return card
+
+
+## 空状态提示
+func _bp_add_empty_hint(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	backpack_list.add_child(lbl)
+
+
+# --- 背包（3-tab：手牌 / 法宝 / 功法）---
 func _on_backpack() -> void:
 	backpack_panel.visible = true
-	current_tab = "techniques"
+	current_tab = "deck"
 	_create_backpack_tabs()
 	_update_backpack_content()
 
@@ -955,33 +1027,30 @@ func _create_backpack_tabs() -> void:
 		child.queue_free()
 
 	var tabs := [
-		{"id": "techniques", "label": "📖 功法"},
+		{"id": "deck", "label": "📜 手牌"},
 		{"id": "relics", "label": "🔮 法宝"},
-		{"id": "pets", "label": "🐾 灵宠"},
+		{"id": "techniques", "label": "📖 功法"},
 	]
 
 	for tab in tabs:
 		var btn = Button.new()
 		btn.text = tab["label"]
-		btn.custom_minimum_size = Vector2(140, 40)
-		btn.add_theme_font_size_override("font_size", 16)
-		btn.add_theme_color_override("font_color", PARCHMENT_INK)
-		UITheme.style_as_secondary(btn)
-		if tab["id"] == current_tab:
-			# 当前tab高亮
-			var active_style := StyleBoxFlat.new()
-			active_style.bg_color = Color(0.85, 0.75, 0.60, 0.95)
-			active_style.border_color = Color(0.55, 0.45, 0.30, 1)
-			active_style.border_width_left = 3
-			active_style.border_width_right = 3
-			active_style.border_width_top = 3
-			active_style.border_width_bottom = 3
-			active_style.corner_radius_top_left = 8
-			active_style.corner_radius_top_right = 8
-			active_style.corner_radius_bottom_left = 8
-			active_style.corner_radius_bottom_right = 8
-			btn.add_theme_stylebox_override("normal", active_style)
-		btn.pressed.connect(_on_tab_switch.bind(tab["id"]))
+		btn.custom_minimum_size = Vector2(160, 46)
+		btn.add_theme_font_size_override("font_size", 17)
+		btn.flat = true
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var is_active: bool = (str(tab["id"]) == current_tab)
+		btn.add_theme_stylebox_override("normal", _bp_tab_style(is_active, false))
+		btn.add_theme_stylebox_override("hover", _bp_tab_style(is_active, true))
+		btn.add_theme_stylebox_override("pressed", _bp_tab_style(true, true))
+		btn.add_theme_stylebox_override("focus", _bp_tab_style(is_active, false))
+		if is_active:
+			btn.add_theme_color_override("font_color", REST_TEXT_GOLD)
+			btn.add_theme_color_override("font_hover_color", REST_TEXT_GOLD)
+		else:
+			btn.add_theme_color_override("font_color", REST_TEXT_MAIN)
+			btn.add_theme_color_override("font_hover_color", REST_TEXT_GOLD)
+		btn.pressed.connect(_on_tab_switch.bind(str(tab["id"])))
 		backpack_tabs.add_child(btn)
 
 
@@ -992,57 +1061,234 @@ func _on_tab_switch(tab_id: String) -> void:
 
 
 func _update_backpack_content() -> void:
-	var text = ""
+	for child in backpack_list.get_children():
+		child.queue_free()
 
-	match current_tab:
-		"techniques":
-			# 功法tab：显示手牌库（每回合随机抽到的牌）
-			text += "── 手牌库 ──\n\n"
-			text += "以下手牌每回合随机抽取使用：\n\n"
-			for card_id in GameState.deck:
-				var card = ContentRegistry.get_card(str(card_id))
-				if not card.is_empty():
-					text += "  %s (%d真元) - %s\n" % [
-						str(card.get("name", "?")),
-						card.get("cost", 0),
-						str(card.get("description", ""))
-					]
-				else:
-					text += "  %s\n" % str(card_id)
-			if GameState.deck.is_empty():
-				text += "  (空)\n"
+	if current_tab == "deck":
+		_build_deck_tab()
+	elif current_tab == "relics":
+		_build_relics_tab()
+	elif current_tab == "techniques":
+		_build_techniques_tab()
 
-		"relics":
-			# 法宝tab：显示法宝槽位和已装备法宝
-			text += "── 法宝槽位 ──\n\n"
-			text += "当前槽位: %d/%d\n\n" % [GameState.relics_equipped.size(), GameState.relic_slots]
-			if GameState.relics_equipped.is_empty():
-				text += "  (空)\n\n"
-				text += "战斗时只能选择1件法宝生效\n"
-			else:
-				for relic_id in GameState.relics_equipped:
-					var relic = ContentRegistry.get_relic(str(relic_id))
-					if not relic.is_empty():
-						text += "  %s\n  %s\n\n" % [
-							str(relic.get("name", "?")),
-							str(relic.get("description", "?"))
-						]
-					else:
-						text += "  %s\n\n" % str(relic_id)
-			if GameState.relics_equipped.size() < GameState.relic_slots:
-				text += "还有空槽位可用\n"
 
-		"pets":
-			# 灵宠tab（暂未实现）
-			text += "── 灵宠 ──\n\n"
-			if GameState.spirit_id.is_empty():
-				text += "  (尚未获得灵宠)\n\n"
-				text += "灵宠可协助战斗\n（此功能暂未开放）\n"
-			else:
-				text += "  当前灵宠: %s\n" % GameState.spirit_id
-				text += "  （灵宠战斗功能暂未开放）\n"
+# --- 手牌 tab ---
+func _build_deck_tab() -> void:
+	var counts: Dictionary = {}
+	var order: Array[String] = []
+	for card_id in GameState.deck:
+		var cid := str(card_id)
+		if not counts.has(cid):
+			counts[cid] = 0
+			order.append(cid)
+		counts[cid] = int(counts[cid]) + 1
 
-	backpack_content.text = text
+	if order.is_empty():
+		_bp_add_empty_hint("尚未拥有手牌")
+		return
+
+	for cid in order:
+		var card: Dictionary = ContentRegistry.get_card(cid)
+		var card_name: String = str(card.get("name", cid))
+		var cost: int = int(card.get("cost", 0))
+		var desc: String = str(card.get("description", ""))
+		var count: int = int(counts[cid])
+
+		var card_panel := _bp_add_card(Color(0.55, 0.45, 0.30, 0.6))
+
+		var hbox := HBoxContainer.new()
+		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.add_theme_constant_override("separation", 12)
+		card_panel.add_child(hbox)
+
+		# 费用圆形徽章
+		var cost_panel := PanelContainer.new()
+		cost_panel.custom_minimum_size = Vector2(38, 38)
+		var cost_bg := StyleBoxFlat.new()
+		cost_bg.bg_color = Color(0.12, 0.18, 0.28, 0.85)
+		cost_bg.border_color = Color(0.35, 0.70, 0.95, 0.9)
+		cost_bg.set_border_width_all(2)
+		cost_bg.set_corner_radius_all(18)
+		cost_panel.add_theme_stylebox_override("panel", cost_bg)
+		hbox.add_child(cost_panel)
+
+		var cost_lbl := Label.new()
+		cost_lbl.text = str(cost)
+		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cost_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cost_lbl.add_theme_font_size_override("font_size", 18)
+		cost_lbl.add_theme_color_override("font_color", Color(0.45, 0.80, 1.0, 1))
+		cost_panel.add_child(cost_lbl)
+
+		# 名称 + 描述
+		var vbox := VBoxContainer.new()
+		vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_theme_constant_override("separation", 2)
+		hbox.add_child(vbox)
+
+		var name_lbl := Label.new()
+		name_lbl.text = card_name + ("  ×%d" % count if count > 1 else "")
+		name_lbl.add_theme_font_size_override("font_size", 18)
+		name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+		vbox.add_child(name_lbl)
+
+		if not desc.is_empty():
+			var desc_lbl := Label.new()
+			desc_lbl.text = desc
+			desc_lbl.add_theme_font_size_override("font_size", 14)
+			desc_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vbox.add_child(desc_lbl)
+
+
+# --- 法宝 tab（底部含灵宠占位）---
+func _build_relics_tab() -> void:
+	var slot_info := Label.new()
+	slot_info.text = "法宝槽位: %d / %d" % [GameState.relics_equipped.size(), GameState.relic_slots]
+	slot_info.add_theme_font_size_override("font_size", 15)
+	slot_info.add_theme_color_override("font_color", REST_TEXT_MAIN)
+	backpack_list.add_child(slot_info)
+
+	var seen: Dictionary = {}
+	var relic_ids: Array = []
+	for rid in GameState.relics_equipped:
+		var rid_str := str(rid)
+		if not seen.has(rid_str):
+			seen[rid_str] = true
+			relic_ids.append(rid_str)
+	for rid in GameState.variables.get("owned_relics", []):
+		var rid_str := str(rid)
+		if not seen.has(rid_str):
+			seen[rid_str] = true
+			relic_ids.append(rid_str)
+
+	if relic_ids.is_empty():
+		_bp_add_empty_hint("尚未获得法宝")
+	else:
+		for rid in relic_ids:
+			var relic: Dictionary = ContentRegistry.get_relic(str(rid))
+			var r_name: String = str(relic.get("name", str(rid)))
+			var r_desc: String = str(relic.get("description", ""))
+			var is_equipped: bool = GameState.relics_equipped.has(str(rid))
+			var border := Color(0.78, 0.66, 0.43, 0.9) if is_equipped else Color(0.42, 0.38, 0.30, 0.55)
+			var card_panel := _bp_add_card(border)
+
+			var vbox := VBoxContainer.new()
+			vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vbox.add_theme_constant_override("separation", 3)
+			card_panel.add_child(vbox)
+
+			var name_row := HBoxContainer.new()
+			name_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vbox.add_child(name_row)
+
+			var name_lbl := Label.new()
+			name_lbl.text = r_name
+			name_lbl.add_theme_font_size_override("font_size", 18)
+			name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_row.add_child(name_lbl)
+
+			if is_equipped:
+				var tag := Label.new()
+				tag.text = "已装备"
+				tag.add_theme_font_size_override("font_size", 13)
+				tag.add_theme_color_override("font_color", Color(0.55, 0.85, 0.60, 1))
+				name_row.add_child(tag)
+
+			if not r_desc.is_empty():
+				var desc_lbl := Label.new()
+				desc_lbl.text = r_desc
+				desc_lbl.add_theme_font_size_override("font_size", 14)
+				desc_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+				desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				vbox.add_child(desc_lbl)
+
+	# 分隔线 + 灵宠
+	var sep := HSeparator.new()
+	sep.add_theme_constant_override("separation", 10)
+	backpack_list.add_child(sep)
+
+	var spirit_title := Label.new()
+	spirit_title.text = "🐾 灵宠"
+	spirit_title.add_theme_font_size_override("font_size", 16)
+	spirit_title.add_theme_color_override("font_color", REST_TEXT_MAIN)
+	backpack_list.add_child(spirit_title)
+
+	var sp_lbl := Label.new()
+	if GameState.spirit_id.is_empty():
+		sp_lbl.text = "尚未获得灵宠（灵宠战斗功能暂未开放）"
+	else:
+		var spirit: Dictionary = ContentRegistry.get_spirit(GameState.spirit_id)
+		sp_lbl.text = "当前灵宠: %s（灵宠战斗功能暂未开放）" % str(spirit.get("name", GameState.spirit_id))
+	sp_lbl.add_theme_font_size_override("font_size", 14)
+	sp_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+	sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	backpack_list.add_child(sp_lbl)
+
+
+# --- 功法 tab（真正的功法）---
+func _build_techniques_tab() -> void:
+	if GameState.techniques.is_empty():
+		_bp_add_empty_hint("尚未修炼功法")
+		return
+
+	for tech_data in GameState.techniques:
+		var tid := str(tech_data.get("id", ""))
+		var tech: Dictionary = ContentRegistry.get_technique(tid)
+		var t_name: String = str(tech.get("name", tid))
+		var t_desc: String = str(tech.get("description", ""))
+		var lvl: int = int(tech_data.get("level", 0))
+		var battles: int = int(tech_data.get("battles_since_last_bt", 0))
+		var costs: Array = tech.get("breakthrough_cost", [10, 15, 20, 25, 30])
+		var levels: Array = tech.get("levels", [])
+		var max_level: int = int(levels.size()) - 1
+		var is_max: bool = lvl >= max_level
+		var next_cost: int = int(costs[lvl]) if lvl < costs.size() else -1
+
+		var card_panel := _bp_add_card(Color(0.55, 0.45, 0.30, 0.65))
+		var vbox := VBoxContainer.new()
+		vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_theme_constant_override("separation", 3)
+		card_panel.add_child(vbox)
+
+		var name_row := HBoxContainer.new()
+		name_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(name_row)
+
+		var icon_lbl := Label.new()
+		icon_lbl.text = "📖"
+		icon_lbl.add_theme_font_size_override("font_size", 18)
+		name_row.add_child(icon_lbl)
+
+		var name_lbl := Label.new()
+		name_lbl.text = "%s   Lv.%d" % [t_name, lvl]
+		name_lbl.add_theme_font_size_override("font_size", 18)
+		name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_row.add_child(name_lbl)
+
+		if not t_desc.is_empty():
+			var desc_lbl := Label.new()
+			desc_lbl.text = t_desc
+			desc_lbl.add_theme_font_size_override("font_size", 14)
+			desc_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vbox.add_child(desc_lbl)
+
+		var progress_lbl := Label.new()
+		if is_max:
+			progress_lbl.text = "已达最高境界"
+			progress_lbl.add_theme_color_override("font_color", Color(0.55, 0.85, 0.60, 1))
+		else:
+			progress_lbl.text = "距下次突破: %d 战  |  突破消耗: %d 灵气" % [battles, next_cost]
+			progress_lbl.add_theme_color_override("font_color", REST_TEXT_MAIN)
+		progress_lbl.add_theme_font_size_override("font_size", 13)
+		vbox.add_child(progress_lbl)
 
 
 # --- 休息点（二选一：回血 or 升级卡牌）---
@@ -1360,14 +1606,19 @@ func _rest_choice_show_upgrade() -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	scroll.add_child(vbox)
 
-	# 收集可升级的牌位索引
-	var upgradeable_indices: Array[int] = []
+	# 收集可升级的卡 id（按 cid 聚合，同名卡只显示一次）
+	var upgrade_counts: Dictionary = {}  # cid -> count
+	var upgrade_order: Array[String] = []
 	for i in range(GameState.deck.size()):
 		var cid: String = GameState.deck[i]
-		if not cid.ends_with("+"):
-			upgradeable_indices.append(i)
+		if cid.ends_with("+"):
+			continue
+		if not upgrade_counts.has(cid):
+			upgrade_counts[cid] = 0
+			upgrade_order.append(cid)
+		upgrade_counts[cid] = int(upgrade_counts[cid]) + 1
 
-	if upgradeable_indices.is_empty():
+	if upgrade_order.is_empty():
 		var empty := Label.new()
 		empty.text = "（牌组中没有可升级的卡牌）"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1376,10 +1627,10 @@ func _rest_choice_show_upgrade() -> void:
 		empty.add_theme_color_override("font_color", REST_TEXT_DIM)
 		vbox.add_child(empty)
 	else:
-		for i in upgradeable_indices:
-			var cid: String = GameState.deck[i]
+		for cid in upgrade_order:
 			var card = ContentRegistry.get_card(cid)
-			vbox.add_child(_rest_make_deck_card_button(i, card))
+			var count: int = int(upgrade_counts[cid])
+			vbox.add_child(_rest_make_deck_card_button(cid, card, count))
 
 	var back_btn := Button.new()
 	back_btn.text = "返回"
@@ -1400,7 +1651,8 @@ func _rest_choice_show_upgrade() -> void:
 
 
 ## 牌组中每张卡牌的升级按钮（左侧 emoji 图标 + 中间名称/费用 + 右侧描述）
-func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
+## 同名卡聚合：count > 1 时显示 ×N 徽章，升级会作用于全部同名卡
+func _rest_make_deck_card_button(cid: String, card: Dictionary, count: int = 1) -> Button:
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(0, 58)
 	btn.flat = true
@@ -1455,6 +1707,14 @@ func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
 	name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
 	name_row.add_child(name_lbl)
 
+	# 同名卡数量徽章
+	if count > 1:
+		var badge := Label.new()
+		badge.text = "×%d" % count
+		badge.add_theme_font_size_override("font_size", 13)
+		badge.add_theme_color_override("font_color", REST_TEXT_DIM)
+		name_row.add_child(badge)
+
 	var cost_lbl := Label.new()
 	cost_lbl.text = "[ %d 真 ]" % int(card.get("cost", 0))
 	cost_lbl.add_theme_font_size_override("font_size", 12)
@@ -1479,20 +1739,23 @@ func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
 	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hbox.add_child(arrow)
 
-	btn.pressed.connect(_rest_upgrade_card.bind(deck_index))
+	btn.pressed.connect(_rest_upgrade_card.bind(cid))
 	return btn
 
 
-func _rest_upgrade_card(deck_index: int) -> void:
-	if deck_index < 0 or deck_index >= GameState.deck.size():
-		return
-	var cid: String = GameState.deck[deck_index]
-	if cid.ends_with("+"):
+func _rest_upgrade_card(cid: String) -> void:
+	if cid.is_empty() or cid.ends_with("+"):
 		return
 	var base_id := cid.trim_suffix("+")
 	var card = ContentRegistry.get_card(base_id)
-	GameState.deck[deck_index] = cid + "+"
-	_log_event("参悟精进：升级了 %s" % str(card.get("name", cid)))
+	var upgraded: int = 0
+	for i in range(GameState.deck.size()):
+		if GameState.deck[i] == cid:
+			GameState.deck[i] = cid + "+"
+			upgraded += 1
+	if upgraded == 0:
+		return
+	_log_event("参悟精进：升级了 %s ×%d" % [str(card.get("name", cid)), upgraded])
 	_close_rest_panel()
 	SaveService.save_game()
 	_refresh_map()

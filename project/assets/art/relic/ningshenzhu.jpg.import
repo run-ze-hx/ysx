@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://658xc82py7if"
-path="res://.godot/imported/ningshenzhu.jpg-b56eada13b4f1384f733630a9c8dc3cf.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/art/relic/ningshenzhu.jpg"
-dest_files=["res://.godot/imported/ningshenzhu.jpg-b56eada13b4f1384f733630a9c8dc3cf.ctex"]
 
 [params]
 

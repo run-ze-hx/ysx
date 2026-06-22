@@ -1670,9 +1670,9 @@ func _trigger_stagger_proc_fx() -> void:
 		var tw := create_tween()
 		tw.tween_property(enemy_sprite, "modulate", prev_mod, 0.35).set_ease(Tween.EASE_OUT)
 	# 破绽条脉冲
-	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	var bar := battle_area.get_node_or_null("EnemyStaggerBar") as CanvasItem
 	if bar:
-		var prev_scale := bar.scale
+		var prev_scale: Vector2 = bar.scale
 		bar.scale = prev_scale * 1.3
 		var tw2 := create_tween()
 		tw2.tween_property(bar, "scale", prev_scale, 0.25).set_ease(Tween.EASE_OUT)

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4aon553jsthp"
-path="res://.godot/imported/yupei.jpg-49d3004d93f3668e40369a2022a4ed20.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/art/relic/yupei.jpg"
-dest_files=["res://.godot/imported/yupei.jpg-49d3004d93f3668e40369a2022a4ed20.ctex"]
 
 [params]
 
