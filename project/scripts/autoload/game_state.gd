@@ -197,24 +197,40 @@ func get_breakthrough_rate() -> float:
 	return clampf(base_rate, 0.1, 0.8)
 
 
-## 获取逃走成功率
-func get_escape_rate(is_boss: bool = false) -> float:
-	var base_rate: float = 0.2
-	# 法宝加成
-	var relic_bonus: float = relics_equipped.size() * 0.1
-	# 灵药加成
-	var elixir_count: int = 0
-	for e in elixirs:
-		elixir_count += e.get("count", 0)
-	var elixir_bonus: float = elixir_count * 0.05
-	# 灵狐加成
-	var spirit_bonus: float = 0.0
-	if spirit_id == "linghu":
-		spirit_bonus = 0.15
-	var total: float = base_rate + relic_bonus + elixir_bonus + spirit_bonus
-	if is_boss:
-		total = base_rate + (relic_bonus + elixir_bonus + spirit_bonus) * 0.5
-	return clampf(total, 0.05, 0.8)
+## 境界推进顺序（Boss通关后按此顺序进入下一境界）
+const REALM_PROGRESSION := ["qi_1", "qi_2", "qi_3", "qi_4"]
+
+
+## 推进至下一境界（Boss通关后调用）
+## 保留：HP/max_hp/level/exp/deck/relics/techniques/elixirs/lingqi/variables 中的关键项
+## 重置：map_data/current_node_id/visited_nodes/locked_nodes/map_position
+## 返回：true=已进入下一境界；false=已是最终境界（应触发通关结算）
+func advance_to_next_realm() -> bool:
+	var idx: int = REALM_PROGRESSION.find(realm_id)
+	if idx < 0 or idx >= REALM_PROGRESSION.size() - 1:
+		return false  # 未在列表中或已是最终境界
+	var next_realm_id: String = REALM_PROGRESSION[idx + 1]
+	if not ContentRegistry.realms.has(next_realm_id):
+		return false
+	realm_id = next_realm_id
+	realm_layer = idx + 2
+	# 清理地图状态
+	map_data = {}
+	map_position = ""
+	current_node_id = ""
+	visited_nodes.clear()
+	locked_nodes.clear()
+	# 清理本关临时加成（保留跨境界的关键变量：player_school/owned_relics/fireball_usage_bonus 等）
+	variables.erase("blood_oath_active")
+	variables.erase("breakthrough_bonus_active")
+	# 通关小恢复（避免下一境界开局即败）
+	hp = max(hp, int(max_hp * 0.5))
+	EventBus.realm_layer_changed.emit(realm_layer)
+	print("[GameState] 进入下一境界：%s (第%d层)  hp=%d/%d" % [
+		ContentRegistry.get_realm(realm_id).get("name", ""),
+		realm_layer, hp, max_hp
+	])
+	return true
 
 
 ## 增加灵药

@@ -399,8 +399,12 @@ func _end_event() -> void:
 		get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 		return
 
-	# 最终boss通关剧情播完，弹结算面板（返回主菜单 / 退出游戏）
+	# 最终boss通关剧情播完，尝试进入下一境界；失败则弹结算面板
 	if event_id == "post_boss":
+		if GameState.advance_to_next_realm():
+			SaveService.save_game()
+			get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
+			return
 		_show_endgame_panel()
 		return
 

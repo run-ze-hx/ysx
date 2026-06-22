@@ -37,6 +37,9 @@ var available_nodes: Array[String] = []
 # -- 商店数据 --
 var shop_inventory: Array = []
 
+# -- 休息点选择面板（二选一：回血 or 升级卡牌）--
+var rest_panel: Control = null
+
 # -- 背包当前tab --
 var current_tab: String = "techniques"
 
@@ -736,7 +739,7 @@ func _on_node_selected(node_id: String) -> void:
 			body = "一段奇妙的遭遇……\n\n五五之数：\n• 50% 迎战精英\n• 50% 直接获得奖励"
 		"REST":
 			title = "宿  休息"
-			body = "找到一处安全之地\n\n可恢复 10 HP"
+			body = "找到一处安全之地\n\n可二选一：\n• 恢复 30% 生命\n• 升级一张卡牌"
 		"SHOP":
 			title = "商  游方商人"
 			body = "可用灵石购买法宝与功法"
@@ -816,14 +819,11 @@ func _on_enter_node() -> void:
 			SaveService.save_game()
 			get_tree().change_scene_to_file("res://scenes/RewardScene.tscn")
 		"REST":
-			# 恢复音效放在最前，确保点击进入立即播放
+			# 休息点：二选一（回血 or 升级卡牌）
 			AudioManager.play_sfx("rest_recover")
-			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
-			# 休息时清除"献血强化"效果
 			GameState.variables.erase("blood_oath_active")
-			_log_event("休息片刻，恢复 10 HP")
+			_open_rest_choice()
 			SaveService.save_game()
-			_refresh_map()
 		"SHOP":
 			_open_shop()
 		"TREASURE":
@@ -1043,6 +1043,184 @@ func _update_backpack_content() -> void:
 				text += "  （灵宠战斗功能暂未开放）\n"
 
 	backpack_content.text = text
+
+
+# --- 休息点（二选一：回血 or 升级卡牌）---
+
+func _close_rest_panel() -> void:
+	if rest_panel and is_instance_valid(rest_panel):
+		rest_panel.queue_free()
+	rest_panel = null
+
+
+func _open_rest_choice() -> void:
+	_close_rest_panel()
+	rest_panel = Control.new()
+	rest_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rest_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	rest_panel.z_index = 60
+
+	var dim = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rest_panel.add_child(dim)
+
+	var inner = Panel.new()
+	var panel_w := 480
+	var panel_h := 300
+	var viewport_size := get_viewport_rect().size
+	inner.position = Vector2((viewport_size.x - panel_w) * 0.5, (viewport_size.y - panel_h) * 0.5)
+	inner.size = Vector2(panel_w, panel_h)
+	_style_parchment_panel(inner)
+	rest_panel.add_child(inner)
+
+	var title = Label.new()
+	title.text = "宿  休息"
+	title.position = Vector2(0, 20)
+	title.size = Vector2(panel_w, 36)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", PARCHMENT_INK)
+	inner.add_child(title)
+
+	var desc = Label.new()
+	desc.text = "找到一处安全之地，请选择一项"
+	desc.position = Vector2(0, 64)
+	desc.size = Vector2(panel_w, 28)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.add_theme_font_size_override("font_size", 14)
+	desc.add_theme_color_override("font_color", PARCHMENT_INK)
+	inner.add_child(desc)
+
+	var heal_amt: int = max(10, int(round(GameState.max_hp * 0.3)))
+	var heal_btn = Button.new()
+	heal_btn.text = "炼气养神\n恢复 %d HP" % heal_amt
+	heal_btn.position = Vector2(30, 110)
+	heal_btn.size = Vector2(200, 140)
+	heal_btn.add_theme_font_size_override("font_size", 15)
+	heal_btn.pressed.connect(_rest_choice_heal)
+	inner.add_child(heal_btn)
+
+	var upgrade_btn = Button.new()
+	upgrade_btn.text = "参悟精进\n升级一张卡牌"
+	upgrade_btn.position = Vector2(250, 110)
+	upgrade_btn.size = Vector2(200, 140)
+	upgrade_btn.add_theme_font_size_override("font_size", 15)
+	upgrade_btn.pressed.connect(_rest_choice_show_upgrade)
+	inner.add_child(upgrade_btn)
+
+	add_child(rest_panel)
+
+
+func _rest_choice_heal() -> void:
+	var heal_amt: int = max(10, int(round(GameState.max_hp * 0.3)))
+	GameState.hp = min(GameState.max_hp, GameState.hp + heal_amt)
+	_log_event("炼气养神，恢复 %d HP" % heal_amt)
+	_close_rest_panel()
+	SaveService.save_game()
+	_refresh_map()
+
+
+func _rest_choice_show_upgrade() -> void:
+	if not rest_panel or not is_instance_valid(rest_panel):
+		return
+	for child in rest_panel.get_children():
+		child.queue_free()
+
+	var panel_w := 640
+	var panel_h := 480
+	var viewport_size := get_viewport_rect().size
+
+	var dim = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rest_panel.add_child(dim)
+
+	var inner = Panel.new()
+	inner.position = Vector2((viewport_size.x - panel_w) * 0.5, (viewport_size.y - panel_h) * 0.5)
+	inner.size = Vector2(panel_w, panel_h)
+	_style_parchment_panel(inner)
+	rest_panel.add_child(inner)
+
+	var title = Label.new()
+	title.text = "参悟精进 — 选择要升级的卡牌"
+	title.position = Vector2(0, 18)
+	title.size = Vector2(panel_w, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", PARCHMENT_INK)
+	inner.add_child(title)
+
+	var hint = Label.new()
+	hint.text = "升级后：攻击+2  防御+3  治疗+3  抽牌+1"
+	hint.position = Vector2(0, 54)
+	hint.size = Vector2(panel_w, 22)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", PARCHMENT_INK)
+	inner.add_child(hint)
+
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(20, 90)
+	scroll.size = Vector2(panel_w - 40, panel_h - 150)
+	inner.add_child(scroll)
+
+	var vbox = VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 6)
+	scroll.add_child(vbox)
+
+	# 收集可升级的牌位索引（同名卡每次升一张）
+	var upgradeable_indices: Array[int] = []
+	for i in range(GameState.deck.size()):
+		var cid: String = GameState.deck[i]
+		if not cid.ends_with("+"):
+			upgradeable_indices.append(i)
+
+	if upgradeable_indices.is_empty():
+		var empty = Label.new()
+		empty.text = "（牌组中没有可升级的卡牌）"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", PARCHMENT_INK)
+		vbox.add_child(empty)
+	else:
+		for i in upgradeable_indices:
+			var cid: String = GameState.deck[i]
+			var card = ContentRegistry.get_card(cid)
+			var btn = Button.new()
+			btn.text = "%s（%d真）— %s" % [
+				str(card.get("name", cid)),
+				int(card.get("cost", 0)),
+				str(card.get("description", ""))
+			]
+			btn.custom_minimum_size = Vector2(0, 38)
+			btn.add_theme_font_size_override("font_size", 13)
+			btn.pressed.connect(_rest_upgrade_card.bind(i))
+			vbox.add_child(btn)
+
+	var back_btn = Button.new()
+	back_btn.text = "返回"
+	back_btn.position = Vector2(panel_w * 0.5 - 70, panel_h - 44)
+	back_btn.size = Vector2(140, 30)
+	back_btn.pressed.connect(_open_rest_choice)
+	inner.add_child(back_btn)
+
+
+func _rest_upgrade_card(deck_index: int) -> void:
+	if deck_index < 0 or deck_index >= GameState.deck.size():
+		return
+	var cid: String = GameState.deck[deck_index]
+	if cid.ends_with("+"):
+		return
+	var base_id := cid.trim_suffix("+")
+	var card = ContentRegistry.get_card(base_id)
+	GameState.deck[deck_index] = cid + "+"
+	_log_event("参悟精进：升级了 %s" % str(card.get("name", cid)))
+	_close_rest_panel()
+	SaveService.save_game()
+	_refresh_map()
 
 
 # --- 商店 ---

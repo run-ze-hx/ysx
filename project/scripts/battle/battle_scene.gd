@@ -949,8 +949,27 @@ func _draw_card() -> void:
 	AudioManager.play_sfx("card_draw")
 
 
+## 卡牌升级加成：id 以 "+" 结尾表示已升级（休息点参悟）
+func _get_effective_card_data(card_id: String) -> Dictionary:
+	var base_id := card_id.trim_suffix("+")
+	var data := ContentRegistry.get_card(base_id)
+	if data.is_empty() or not card_id.ends_with("+"):
+		return data
+	data = data.duplicate(true)
+	data["upgraded"] = true
+	data["name"] = str(data.get("name", "")) + "+"
+	var effects = data.get("effects", [])
+	for eff in effects:
+		match str(eff.get("kind", "")):
+			"DAMAGE": eff["amount"] = int(eff.get("amount", 0)) + 2
+			"BLOCK":  eff["amount"] = int(eff.get("amount", 0)) + 3
+			"HEAL":   eff["amount"] = int(eff.get("amount", 0)) + 3
+			"DRAW":   eff["amount"] = int(eff.get("amount", 0)) + 1
+	return data
+
+
 func _add_card_to_ui(card_id: String) -> void:
-	var card_data = ContentRegistry.get_card(card_id)
+	var card_data = _get_effective_card_data(card_id)
 	if card_data.is_empty():
 		return
 
@@ -1131,7 +1150,7 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 	if not is_player_turn:
 		return
 
-	var card_data = ContentRegistry.get_card(card_id)
+	var card_data = _get_effective_card_data(card_id)
 	if card_data.is_empty():
 		return
 
@@ -1251,8 +1270,8 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				var lightning_bonus: int = 0
 				if damage_type == "lightning":
 					lightning_bonus = GameState.variables.get("lightning_damage_bonus", 0)
-				# 蓄势(Stance)：连续同元素攻击牌第3张起 +50% 伤害
-				var stance_mult: float = _compute_stance_mult(source)
+				# 蓄势(Stance)：同元素连击 — 第N张同元素攻击牌 +（N-1）伤害（被动叠层）
+				var stance_bonus: int = _compute_stance_bonus(source)
 				# 流派加成：同元素伤害 ×school_mult
 				var school_mult: float = 1.0
 				var src_element: String = source.get("element", "none")
@@ -1264,7 +1283,7 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 						school_mult = float(GameState.variables.get(mult_key, 1.0))
 				# 玩家全局伤害倍率（来自奖励/献血，可叠加）
 				var damage_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
-				var base_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus) * damage_mult * stance_mult * school_mult)
+				var base_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus + stance_bonus) * damage_mult * school_mult)
 				# 脆弱(vulnerable)：敌人受伤+50%
 				var vuln_mult: float = 1.0
 				if enemy_statuses.has("vulnerable"):
@@ -1589,28 +1608,29 @@ func _get_attack_bonus() -> int:
 	return bonus
 
 
-## 计算蓄势(Stance)倍率：连续打出同元素的攻击牌，第2张起 +50%
-func _compute_stance_mult(source: Dictionary) -> float:
-	# 只对攻击牌生效，且只看火/冰/雷/风/水元素
+## 蓄势(Stance)被动：同元素攻击牌连击 — 第N张+（N-1）伤害
+## 不同元素或非攻击牌会打断连击。无 UI 累积条，纯被动叠层。
+func _compute_stance_bonus(source: Dictionary) -> int:
+	# 只对攻击牌生效
 	if source.get("type", "") != "ATTACK":
 		stance_last_element = ""
 		stance_consecutive = 0
-		return 1.0
+		return 0
 	var el: String = source.get("element", "none")
 	if el == "none" or el == "all":
-		# 非元素攻击牌打断蓄势链
 		stance_last_element = ""
 		stance_consecutive = 0
-		return 1.0
+		return 0
 	if el == stance_last_element:
 		stance_consecutive += 1
 	else:
 		stance_last_element = el
 		stance_consecutive = 1
 	if stance_consecutive >= 2:
-		_log("  [color=yellow]◈ 蓄势 %d 连！伤害+50%% ◈[/color]" % stance_consecutive)
-		return 1.5
-	return 1.0
+		var bonus: int = stance_consecutive - 1
+		_log("  [color=yellow]◈ 同元素连击 %d — 伤害+%d ◈[/color]" % [stance_consecutive, bonus])
+		return bonus
+	return 0
 
 
 ## 给敌人累积破绽值；满了进入破绽状态（持续到敌人回合开始，期间所有命中×2）
@@ -2003,12 +2023,24 @@ func _on_continue() -> void:
 		GameState.reset()
 		get_tree().change_scene_to_file("res://scenes/BootScene.tscn")
 		return
-	if current_battle_node_type == "BOSS" and ContentRegistry.events.has("post_boss"):
-		var played = GameState.variables.get("played_events", [])
-		if "post_boss" not in played:
-			GameState.variables["force_story_event"] = "post_boss"
-			get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
+	if current_battle_node_type == "BOSS":
+		# Boss 通关：若 post_boss 剧情未播放过则先播剧情；之后统一走「推进下一境界」
+		if ContentRegistry.events.has("post_boss"):
+			var played = GameState.variables.get("played_events", [])
+			if "post_boss" not in played:
+				GameState.variables["force_story_event"] = "post_boss"
+				get_tree().change_scene_to_file("res://scenes/StoryScene.tscn")
+				return
+		# 剧情已播放过，直接推进下一境界（保留等级/法宝/牌组）
+		if GameState.advance_to_next_realm():
+			SaveService.save_game()
+			get_tree().change_scene_to_file("res://scenes/WorldMapScene.tscn")
 			return
+		# 已是最终境界：返回封面
+		GameState.reset()
+		SaveService.delete_save()
+		get_tree().change_scene_to_file("res://scenes/BootScene.tscn")
+		return
 
 	# 正常流程：保存并进入下一个场景
 	SaveService.save_game()
