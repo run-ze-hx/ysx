@@ -1,0 +1,13 @@
+{
+  "id": "lieyanlianzhan",
+  "name": "烈焰连斩",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "fire",
+  "cost": 1,
+  "description": "造成3点伤害，连续打出第3张火属性牌时+50%总伤害（蓄势触发）",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/lieyanlianzhan.png"
+}

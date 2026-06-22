@@ -69,6 +69,11 @@ var enemy_statuses: Dictionary = {}
 var current_intent: Dictionary = {}
 var intent_index: int = 0
 
+# 敌人破绽（Stagger）系统：每次命中+1，满了进入破绽状态（受到2倍伤害1次）
+var enemy_stagger: int = 0
+var enemy_stagger_max: int = 5
+var enemy_is_staggered: bool = false
+
 # 敌人数据
 var enemy_data: Dictionary = {}
 var enemy_intents: Array = []
@@ -90,6 +95,14 @@ var pending_next_turn_draw: int = 0
 
 # -- 突击打断标记 --
 var _assault_interrupted: bool = false
+
+# -- 招架(Parry)：玩家在敌人攻击回合使用"见切"后置真 --
+var player_parry_active: bool = false
+var player_parry_damage: int = 0
+
+# -- 蓄势(Stance)：记录上一次打出的攻击元素，连续同元素第3张+50%伤害 --
+var stance_last_element: String = ""
+var stance_consecutive: int = 0
 
 # -- 卡牌尺寸（234x324，与f016e58一致） --
 const CARD_W: float = 160.0
@@ -117,6 +130,9 @@ const STATUS_ICON_CONFIG: Dictionary = {
 	"neishang":      {"color": Color(0.7, 0.3, 0.5),   "text": "伤", "path": ""},
 	"bingdong":      {"color": Color(0.3, 0.7, 1.0),   "text": "冰", "path": "res://assets/art/effect/sprite_ice.png"},
 	"chudian":       {"color": Color(0.9, 0.9, 0.3),   "text": "电", "path": "res://assets/art/effect/sprite_lightning.png"},
+	"thorns":        {"color": Color(0.8, 0.3, 0.5),   "text": "刺", "path": ""},
+	"vulnerable":    {"color": Color(1.0, 0.45, 0.3),  "text": "破", "path": ""},
+	"weak":          {"color": Color(0.55, 0.55, 0.55),"text": "弱", "path": ""},
 }
 
 
@@ -197,6 +213,35 @@ func _create_dynamic_ui() -> void:
 	enemy_status_icons.add_theme_constant_override("separation", 3)
 	battle_area.add_child(enemy_status_icons)
 
+	# === 敌人破绽(Stagger)条 ===
+	var stagger_bar := ProgressBar.new()
+	stagger_bar.name = "EnemyStaggerBar"
+	stagger_bar.max_value = 5
+	stagger_bar.value = 0
+	stagger_bar.custom_minimum_size = Vector2(140, 12)
+	var sb_style = StyleBoxFlat.new()
+	sb_style.bg_color = Color(0.12, 0.10, 0.08, 0.85)
+	sb_style.set_corner_radius_all(3)
+	sb_style.set_border_width_all(1)
+	sb_style.border_color = Color(0.6, 0.5, 0.2, 0.7)
+	stagger_bar.add_theme_stylebox_override("background", sb_style)
+	var sb_fill = StyleBoxFlat.new()
+	sb_fill.bg_color = Color(1.0, 0.75, 0.25)
+	sb_fill.set_corner_radius_all(3)
+	stagger_bar.add_theme_stylebox_override("fill", sb_fill)
+	battle_area.add_child(stagger_bar)
+	# 破绽条上叠一个Label用于显示文字
+	var stagger_label := Label.new()
+	stagger_label.name = "StaggerLabel"
+	stagger_label.add_theme_font_size_override("font_size", 11)
+	stagger_label.add_theme_color_override("font_color", Color(1, 0.95, 0.7))
+	stagger_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	stagger_label.add_theme_constant_override("outline_size", 2)
+	stagger_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stagger_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stagger_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stagger_bar.add_child(stagger_label)
+
 	# 初始定位（延迟一帧等布局稳定）
 	call_deferred("_position_dynamic_ui")
 
@@ -272,6 +317,15 @@ func _position_dynamic_ui() -> void:
 		e_center.x - 50,
 		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
+
+	# 敌人破绽条（HP条下方22px，状态图标栏下方）
+	var stagger_bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	if stagger_bar != null:
+		stagger_bar.global_position = Vector2(
+			enemy_hp_bar.global_position.x,
+			enemy_hp_bar.global_position.y + hp_bar_h + 24
+		)
+		stagger_bar.size = Vector2(p_bar_w, 12)
 
 	# === 卡牌基准Y：容器高度=CARD_H，卡片填满容器，rest_y=0 ===
 	card_rest_y = 0.0
@@ -710,6 +764,23 @@ func start_battle(enemy: String) -> void:
 	enemy_ai_type = enemy_data.get("ai", "aggressive")
 	intent_index = 0
 
+	# 破绽(Stagger)阈值：默认5，精英8，Boss按数据/HP比例决定
+	enemy_stagger = 0
+	enemy_is_staggered = false
+	var enemy_tags_for_stagger: Array = enemy_data.get("tags", [])
+	if enemy_tags_for_stagger.has("boss"):
+		enemy_stagger_max = int(enemy_data.get("stagger_max", 15))
+	elif enemy_tags_for_stagger.has("elite"):
+		enemy_stagger_max = int(enemy_data.get("stagger_max", 8))
+	else:
+		enemy_stagger_max = int(enemy_data.get("stagger_max", 5))
+
+	# 招架与蓄势每场战斗重置
+	player_parry_active = false
+	player_parry_damage = 0
+	stance_last_element = ""
+	stance_consecutive = 0
+
 	# 精英倍率：精英战斗 HP×1.5，伤害×1.5
 	if current_battle_node_type == "ELITE":
 		enemy_max_hp = int(enemy_max_hp * 1.5)
@@ -830,6 +901,11 @@ func _start_player_turn() -> void:
 	player_block = 0
 	first_hit_reduced = false
 	_assault_interrupted = false
+	# 招架每回合重置（只在打出见切的回合内生效）
+	player_parry_active = false
+	player_parry_damage = 0
+	# 招架流：每回合首张见切免耗真元的标记重置
+	_parry_free_used_this_turn = false
 
 	AudioManager.play_sfx("turn_start")
 
@@ -978,7 +1054,7 @@ func _add_card_to_ui(card_id: String) -> void:
 	]
 	if card_data.get("id", "") == "fireball":
 		var fireball_bonus: int = GameState.variables.get("fireball_usage_bonus", 0)
-		var base_dmg: int = 3
+		var base_dmg: int = 5
 		var final_dmg: int = base_dmg + fireball_bonus
 		display_text = "火球 %d真 伤%d" % [_get_card_cost(card_data), final_dmg]
 	info_label.text = display_text
@@ -1067,6 +1143,10 @@ func _on_card_played(card_id: String, card_btn: Control) -> void:
 
 	current_mana -= cost
 
+	# 招架流：若本次打出的是【见切】且本回合尚未使用过免耗，则标记已用
+	if card_id == "jianchi" and GameState.variables.get("school_parry_free_first", false):
+		_parry_free_used_this_turn = true
+
 	# 执行卡牌效果
 	_execute_card_effects(card_data)
 
@@ -1107,13 +1187,23 @@ func _handle_assault_interrupt() -> void:
 
 
 ## 计算卡牌实际真元消耗（考虑火焰亲和等减费效果）
+## 注意：此函数仅用于UI显示/最终扣费，不要在其中修改状态。
 func _get_card_cost(card_data: Dictionary) -> int:
-	var base_cost: int = card_data.get("cost", 0)
+	var base_cost: int = card_data.get("cost", 1)
 	var element: String = card_data.get("element", "none")
 	# 火焰亲和：火属性手牌消耗-1（最低0）
 	if element == "fire" and GameState.variables.get("fire_affinity", false):
 		base_cost = max(0, base_cost - 1)
+	# 招架流：每回合首张【见切】免耗真元（只在UI显示时反映）
+	var card_id: String = card_data.get("id", "")
+	if card_id == "jianchi" and GameState.variables.get("school_parry_free_first", false):
+		if not _parry_free_used_this_turn:
+			base_cost = max(0, base_cost - card_data.get("cost", 1))
 	return base_cost
+
+
+## 招架流：本回合首张【见切】免耗是否已用（实际打出时置true）
+var _parry_free_used_this_turn: bool = false
 
 
 ## 执行卡牌效果
@@ -1149,7 +1239,10 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "ENEMY":
 				_set_player_anim("attack")
 				var bonus: int = _get_attack_bonus()
-				# 火球术：每次使用永久+2伤害（一局游戏内累积）
+				# 剑修流：攻击牌+2固定伤害
+				if GameState.variables.has("school_sword_attack_bonus"):
+					bonus += int(GameState.variables.get("school_sword_attack_bonus", 0))
+				# 火球术：每次使用永久+1伤害（一局游戏内累积）
 				var card_id: String = source.get("id", "")
 				var fireball_permanent_bonus: int = 0
 				if card_id == "fireball":
@@ -1158,13 +1251,35 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				var lightning_bonus: int = 0
 				if damage_type == "lightning":
 					lightning_bonus = GameState.variables.get("lightning_damage_bonus", 0)
-				# 玩家全局伤害倍率（来自奖励"伤害+30%"，可叠加）
+				# 蓄势(Stance)：连续同元素攻击牌第3张起 +50% 伤害
+				var stance_mult: float = _compute_stance_mult(source)
+				# 流派加成：同元素伤害 ×school_mult
+				var school_mult: float = 1.0
+				var src_element: String = source.get("element", "none")
+				var player_school: String = str(GameState.variables.get("player_school", ""))
+				if player_school != "" and src_element != "none" and src_element != "all":
+					var school_el: String = str(GameState.variables.get("school_element", ""))
+					if src_element == school_el:
+						var mult_key: String = "school_" + player_school + "_damage_mult"
+						school_mult = float(GameState.variables.get(mult_key, 1.0))
+				# 玩家全局伤害倍率（来自奖励/献血，可叠加）
 				var damage_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
-				var total_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus) * damage_mult)
+				var base_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus) * damage_mult * stance_mult * school_mult)
+				# 脆弱(vulnerable)：敌人受伤+50%
+				var vuln_mult: float = 1.0
+				if enemy_statuses.has("vulnerable"):
+					vuln_mult = 1.5
+				base_amount = int(base_amount * vuln_mult)
+				# 破绽(Stagger)：破绽状态下受到的伤害×2
+				var stagger_mult: int = 2 if enemy_is_staggered else 1
+				var total_amount: int = base_amount * stagger_mult
 				var actual: int = max(0, total_amount - enemy_block)
 				enemy_block = max(0, enemy_block - total_amount)
 				enemy_hp -= actual
-				_log("  造成 [color=red]%d 伤害[/color]" % actual)
+				if enemy_is_staggered:
+					_log("  造成 [color=red]%d 伤害[/color] [color=gold]★破绽×2！★[/color]" % actual)
+				else:
+					_log("  造成 [color=red]%d 伤害[/color]" % actual)
 				if enemy_block > 0:
 					_log("  [color=blue]破盾 %d[/color]" % (total_amount - actual))
 				EventBus.damage_dealt.emit("enemy", actual, damage_type)
@@ -1180,10 +1295,12 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_show_damage_number(actual, "enemy", damage_type)
 				if actual > 0:
 					AudioManager.play_sfx("enemy_hurt")
-				# 火球术使用后永久+2伤害（下次拿到该牌伤害更高）
+				# 命中后累积破绽值（破绽状态持续到敌人回合开始，期间不再累积）
+				_add_enemy_stagger(1)
+				# 火球术使用后永久+1伤害（下次拿到该牌伤害更高）
 				if card_id == "fireball":
-					GameState.variables["fireball_usage_bonus"] = fireball_permanent_bonus + 2
-					_log("  [color=orange]火球术威力增长！下次伤害+2[/color]")
+					GameState.variables["fireball_usage_bonus"] = fireball_permanent_bonus + 1
+					_log("  [color=orange]火球术威力增长！下次伤害+1[/color]")
 		"BLOCK":
 			if target == "SELF":
 				_set_player_anim("defend")
@@ -1267,6 +1384,17 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "ENEMY":
 				enemy_block = 0
 				_log("  [color=blue]移除敌人护盾[/color]")
+		"PARRY":
+			# 见切：本回合敌人攻击意图触发时，完全抵消伤害并反伤
+			player_parry_active = true
+			player_parry_damage = amount
+			_log("  [color=yellow]◊ 见切！准备招架敌人攻击，反伤 %d ◊[/color]" % amount)
+			AudioManager.play_sfx("shield_block")
+		"ADD_STAGGER":
+			# 破绽打击：直接累积敌人破绽值
+			if target == "ENEMY":
+				_add_enemy_stagger(amount)
+				_log("  [color=orange]敌人破绽值 +%d[/color]" % amount)
 
 
 ## -- 元素触发状态效果（卡牌打出后自动根据element附加） --
@@ -1316,6 +1444,9 @@ func _apply_status(target: String, status_id: String, stacks: int) -> void:
 		# 冰冻叠加时延长冻结回合
 		if status_id == "bingdong":
 			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 1), stacks)
+		# 脆弱/虚弱叠加时重置持续回合
+		if status_id in ["vulnerable", "weak"]:
+			status_dict[status_id]["turns_left"] = max(status_dict[status_id].get("turns_left", 0), 2)
 	else:
 		var turns_left: int = -1
 		if status_id == "zhuoshao":
@@ -1324,6 +1455,12 @@ func _apply_status(target: String, status_id: String, stacks: int) -> void:
 			turns_left = 2
 		elif status_id == "bingdong":
 			turns_left = 1
+		elif status_id == "vulnerable":
+			turns_left = 2
+		elif status_id == "weak":
+			turns_left = 2
+		elif status_id == "thorns":
+			turns_left = 1  # thorns 默认只持续1回合（除了法宝给的永久版）
 		status_dict[status_id] = {"stacks": stacks, "turns_left": turns_left}
 
 	EventBus.status_applied.emit(target, status_id, stacks)
@@ -1346,8 +1483,16 @@ func _process_player_statuses_start() -> void:
 				data["turns_left"] = data.get("turns_left", 0) - 1
 				if data["turns_left"] == 0:
 					to_remove.append(status_id)
+			"vulnerable", "weak", "thorns":
+				# 法宝给的 thorns 标记为 permanent，不衰减
+				if data.get("permanent", false):
+					continue
+				data["turns_left"] = data.get("turns_left", 0) - 1
+				if data["turns_left"] <= 0:
+					to_remove.append(status_id)
 	for s in to_remove:
 		player_statuses.erase(s)
+		EventBus.status_removed.emit("SELF", s)
 
 
 func _process_enemy_statuses_start() -> void:
@@ -1379,6 +1524,10 @@ func _process_enemy_statuses_start() -> void:
 				dmg = data["stacks"]
 				data["stacks"] -= 1
 				if data["stacks"] <= 0:
+					to_remove.append(status_id)
+			"vulnerable", "weak":
+				data["turns_left"] = data.get("turns_left", 2) - 1
+				if data["turns_left"] <= 0:
 					to_remove.append(status_id)
 		if dmg > 0:
 			var actual = max(0, dmg - enemy_block)
@@ -1416,6 +1565,12 @@ func _apply_relic_passives_on_turn_start() -> void:
 			if kind == "BLOCK" and eff.get("target", "") == "SELF":
 				player_block += eff.get("amount", 0)
 				_log("  [color=blue]%s 被动 +%d 护盾[/color]" % [relic.get("name", "法宝"), eff.get("amount", 0)])
+			# 荆棘符：每回合刷新 thorns 状态（永久 3 反伤）
+			elif kind == "THORNS":
+				var amount: int = int(eff.get("amount", 0))
+				if amount > 0:
+					player_statuses["thorns"] = {"stacks": amount, "turns_left": 99, "permanent": true}
+					_log("  [color=orange]%s 被动 反伤 %d[/color]" % [relic.get("name", "法宝"), amount])
 
 
 ## -- 攻击加成计算 --
@@ -1432,6 +1587,63 @@ func _get_attack_bonus() -> int:
 	if player_statuses.has("strength"):
 		bonus += player_statuses["strength"].get("stacks", 0)
 	return bonus
+
+
+## 计算蓄势(Stance)倍率：连续打出同元素的攻击牌，第2张起 +50%
+func _compute_stance_mult(source: Dictionary) -> float:
+	# 只对攻击牌生效，且只看火/冰/雷/风/水元素
+	if source.get("type", "") != "ATTACK":
+		stance_last_element = ""
+		stance_consecutive = 0
+		return 1.0
+	var el: String = source.get("element", "none")
+	if el == "none" or el == "all":
+		# 非元素攻击牌打断蓄势链
+		stance_last_element = ""
+		stance_consecutive = 0
+		return 1.0
+	if el == stance_last_element:
+		stance_consecutive += 1
+	else:
+		stance_last_element = el
+		stance_consecutive = 1
+	if stance_consecutive >= 2:
+		_log("  [color=yellow]◈ 蓄势 %d 连！伤害+50%% ◈[/color]" % stance_consecutive)
+		return 1.5
+	return 1.0
+
+
+## 给敌人累积破绽值；满了进入破绽状态（持续到敌人回合开始，期间所有命中×2）
+func _add_enemy_stagger(amount: int) -> void:
+	if enemy_is_staggered:
+		return  # 破绽状态下不再累积
+	enemy_stagger += amount
+	if enemy_stagger >= enemy_stagger_max and enemy_hp > 0:
+		enemy_is_staggered = true
+		enemy_stagger = 0
+		_log("  [color=gold]★★ 敌人进入破绽状态！本回合所有伤害×2 ★★[/color]")
+		AudioManager.play_sfx("shield_break")
+	_update_stagger_ui()
+
+
+## 更新破绽UI（在_enemy_stagger_bar上）
+func _update_stagger_ui() -> void:
+	if not is_instance_valid(enemy_hp_bar):
+		return
+	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	if bar == null:
+		return
+	if enemy_is_staggered:
+		bar.value = bar.max_value
+		bar.modulate = Color(1.0, 0.3, 0.3)
+		(bar.get_child(0) as Label).text = "★破绽★"
+	elif enemy_stagger_max > 0:
+		bar.value = enemy_stagger
+		bar.modulate = Color(1.0, 0.85, 0.3)
+		(bar.get_child(0) as Label).text = "韧 %d/%d" % [enemy_stagger, enemy_stagger_max]
+	else:
+		bar.value = 0
+		(bar.get_child(0) as Label).text = ""
 
 
 ## -- 敌人回合 --
@@ -1458,6 +1670,12 @@ func _on_end_turn() -> void:
 
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
+
+	# 敌人回合开始：若玩家未在上一回合利用破绽，破绽状态解除
+	if enemy_is_staggered:
+		enemy_is_staggered = false
+		enemy_stagger = 0
+		_update_stagger_ui()
 
 	# 敌人增强已改为"地图节点通过时"触发（见 start_battle），回合内不再增长
 
@@ -1529,12 +1747,56 @@ func _pick_enemy_intent() -> void:
 	intent_index = (intent_index + 1) % enemy_intents.size()
 
 
+## 处理意图附加的状态效果（effects 字段），敌人攻击/防御时都会调用
+func _apply_intent_side_effects(intent: Dictionary) -> void:
+	var effects = intent.get("effects", [])
+	if effects == null or effects.is_empty():
+		return
+	for eff in effects:
+		var eff_kind: String = eff.get("kind", "")
+		if eff_kind != "APPLY_STATUS":
+			continue
+		var status_id: String = eff.get("status_id", "")
+		var status_amount: int = int(eff.get("amount", 0))
+		var status_target: String = eff.get("target", "PLAYER")
+		if status_id == "" or status_amount <= 0:
+			continue
+		# 注意：ENEMY 这里指"敌人自己"（如自燃 burn 是给敌人自己的 debuff）
+		_apply_status(status_target, status_id, status_amount)
+
+
+## 触发荆棘反伤：玩家受到攻击时，反弹 N 伤害给敌人
+func _trigger_thorns(amount: int) -> void:
+	if amount <= 0 or enemy_hp <= 0:
+		return
+	enemy_hp -= amount
+	_log("  [color=orange]荆棘反伤 %d！[/color]" % amount)
+	EventBus.damage_dealt.emit("enemy", amount, "fire")
+	_show_hit_effect("fire")
+	_show_damage_number(amount, "enemy", "fire")
+	_add_enemy_stagger(1)
+
+
 func _execute_enemy_intent() -> void:
 	var kind = current_intent.get("kind", "ATTACK")
 	var amount = current_intent.get("amount", 0)
 
 	match kind:
 		"ATTACK":
+			# 招架(Parry)：见切激活时，抵消全部伤害并反伤
+			if player_parry_active:
+				_set_player_anim("defend", 1.0)
+				enemy_hp -= player_parry_damage
+				_log("[color=yellow]◊ 见切成功！完全招架，反伤 %d ◊[/color]" % player_parry_damage)
+				EventBus.damage_dealt.emit("enemy", player_parry_damage, "normal")
+				_show_hit_effect("slash")
+				_show_damage_number(player_parry_damage, "enemy", "normal")
+				AudioManager.play_sfx("shield_block")
+				AudioManager.play_sfx("slash")
+				player_parry_active = false
+				player_parry_damage = 0
+				_add_enemy_stagger(2)  # 招架反伤也累积破绽
+				return
 			# 敌人攻击玩家时，如果玩家有护盾则播放防御动画
 			if player_block > 0:
 				_set_player_anim("defend", 0.8)
@@ -1545,6 +1807,9 @@ func _execute_enemy_intent() -> void:
 				enemy_str = enemy_statuses["strength"].get("stacks", 0)
 			var total_dmg: int = amount + enemy_str
 			total_dmg = _apply_first_hit_reduce(total_dmg)
+			# 玩家虚弱(weak)：受到的攻击伤害+25%
+			if player_statuses.has("weak"):
+				total_dmg = int(total_dmg * 1.25)
 			var actual = max(0, total_dmg - player_block)
 			player_block = max(0, player_block - total_dmg)
 			player_hp_battle -= actual
@@ -1557,15 +1822,35 @@ func _execute_enemy_intent() -> void:
 				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
+			# 攻击意图附加的状态效果（如虚弱、脆弱）
+			_apply_intent_side_effects(current_intent)
+			# 荆棘反伤：玩家有 thorns 状态时，敌人每次命中反弹伤害
+			if actual > 0 and player_statuses.has("thorns"):
+				_trigger_thorns(player_statuses["thorns"].get("stacks", 0))
 		"DEFEND":
 			enemy_block += amount
 			_log("%s [color=blue]防御 +%d 护盾[/color]" % [enemy_data.get("name", "敌人"), amount])
 			EventBus.block_gained.emit("enemy", amount)
 			AudioManager.play_sfx("shield_block")
+			_apply_intent_side_effects(current_intent)
 		"BUFF":
 			_apply_status("ENEMY", "strength", amount)
 			_log("%s [color=yellow]强化 +%d 力量[/color]" % [enemy_data.get("name", "敌人"), amount])
 		"CAST":
+			# 招架对法术同样生效
+			if player_parry_active:
+				_set_player_anim("defend", 1.0)
+				enemy_hp -= player_parry_damage
+				_log("[color=yellow]◊ 见切成功！化解施法，反伤 %d ◊[/color]" % player_parry_damage)
+				EventBus.damage_dealt.emit("enemy", player_parry_damage, "normal")
+				_show_hit_effect("slash")
+				_show_damage_number(player_parry_damage, "enemy", "normal")
+				AudioManager.play_sfx("shield_block")
+				AudioManager.play_sfx("slash")
+				player_parry_active = false
+				player_parry_damage = 0
+				_add_enemy_stagger(2)
+				return
 			if player_block > 0:
 				_set_player_anim("defend", 0.8)
 			else:
@@ -1575,6 +1860,9 @@ func _execute_enemy_intent() -> void:
 				enemy_str_cast = enemy_statuses["strength"].get("stacks", 0)
 			var total_cast: int = amount + enemy_str_cast
 			total_cast = _apply_first_hit_reduce(total_cast)
+			# 玩家虚弱时法术伤害也+25%
+			if player_statuses.has("weak"):
+				total_cast = int(total_cast * 1.25)
 			var actual = max(0, total_cast - player_block)
 			player_block = max(0, player_block - total_cast)
 			player_hp_battle -= actual
@@ -1584,6 +1872,10 @@ func _execute_enemy_intent() -> void:
 				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
+			_apply_intent_side_effects(current_intent)
+			# 法术命中也触发荆棘
+			if actual > 0 and player_statuses.has("thorns"):
+				_trigger_thorns(player_statuses["thorns"].get("stacks", 0))
 		"UNKNOWN":
 			_log("%s 的意图不明..." % enemy_data.get("name", "敌人"))
 			if RNGService.chance(0.3):
@@ -1802,6 +2094,11 @@ func _update_ui() -> void:
 	enemy_hp_bar.max_value = enemy_max_hp
 	enemy_hp_bar.value = enemy_hp
 	enemy_hp_text.text = "%d/%d" % [enemy_hp, enemy_max_hp]
+	# 同步破绽条上限
+	var stagger_bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	if stagger_bar != null:
+		stagger_bar.max_value = enemy_stagger_max
+	_update_stagger_ui()
 	# 低血量变红
 	if enemy_hp < enemy_max_hp * 0.3:
 		var efill_style = StyleBoxFlat.new()

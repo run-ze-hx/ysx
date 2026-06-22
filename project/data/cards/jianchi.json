@@ -1,0 +1,14 @@
+{
+  "id": "jianchi",
+  "name": "见切",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "本回合若敌人攻击，完全抵消其伤害并反伤8点",
+  "effects": [
+    {"kind": "PARRY", "amount": 8, "target": "SELF"}
+  ],
+  "exhaust": true,
+  "illustration": "res://assets/art/card/jianchi.png"
+}

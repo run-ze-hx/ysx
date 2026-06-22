@@ -258,3 +258,8 @@ func get_enemies_by_tag(tag: String) -> Array:
 		if tag in e.get("tags", []):
 			result.append(e)
 	return result
+
+
+## 返回所有已注册的法宝ID（用于宝藏节点随机抽取）
+func get_all_relic_ids() -> Array:
+	return relics.keys()

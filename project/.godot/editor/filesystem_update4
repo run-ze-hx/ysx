@@ -1,8 +1,0 @@
-res://scripts/story_scene.gd
-res://scripts/world_map.gd
-res://scripts/autoload/audio_manager.gd
-res://scripts/battle/battle_scene.gd
-res://scripts/boot_screen.gd
-res://scripts/cultivation_scene.gd
-res://scripts/reward_scene.gd
-res://scripts/breakthrough_scene.gd

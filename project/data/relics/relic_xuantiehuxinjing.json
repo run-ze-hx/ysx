@@ -1,0 +1,12 @@
+{
+  "id": "relic_xuantiehuxinjing",
+  "name": "玄铁护心镜",
+  "tags": ["rare", "relic"],
+  "type": "PASSIVE",
+  "description": "受到致命伤害时，免伤并回复15点生命（每场战斗限一次）",
+  "shop_price": 220,
+  "passive_effects": [
+    {"kind": "REVIVE", "amount": 15, "trigger": "DEATH", "once_per_battle": true}
+  ],
+  "illustration": "res://assets/art/relic/relic_xuantiehuxinjing.png"
+}

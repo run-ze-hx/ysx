@@ -11,5 +11,5 @@
     {"kind": "ATTACK", "amount": 6, "target": "PLAYER", "display": "火羽飞射 6"},
     {"kind": "ATTACK", "amount": 10, "target": "PLAYER", "display": "焚身烈焰 10"}
   ],
-  "drops": {"lingqi": 7, "cards": ["fireball"], "relics": [], "elixirs": []}
+  "drops": {"lingqi": 7, "cards": ["fireball", "lieyabingzhang"], "relics": [], "elixirs": []}
 }

@@ -11,5 +11,5 @@
     {"kind": "ATTACK", "amount": 5, "target": "PLAYER", "display": "枝鞭横扫 5"},
     {"kind": "DEFEND", "amount": 6, "target": "SELF", "display": "扎根凝护 6"}
   ],
-  "drops": {"lingqi": 8, "cards": [], "relics": [], "elixirs": []}
+  "drops": {"lingqi": 8, "cards": ["huishenjue"], "relics": [], "elixirs": []}
 }

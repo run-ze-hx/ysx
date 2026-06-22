@@ -25,8 +25,8 @@ var player_level: int = 1
 var player_exp: int = 0
 
 # -- 属性 --
-var hp: int = 30
-var max_hp: int = 30
+var hp: int = 40
+var max_hp: int = 40
 var lingqi: int = 0
 var mana_bonus: int = 0  # 每回合额外真元加成
 
@@ -66,8 +66,8 @@ func new_game(new_seed: int = -1) -> void:
 	realm_layer = 1
 	player_level = 1
 	player_exp = 0
-	hp = 30
-	max_hp = 30
+	hp = 40
+	max_hp = 40
 	lingqi = 0
 	# 初始牌组：火球术×3, 金钟罩×3, 凝神×2, 突刺×2, 灵力冲击×1
 	deck = ["fireball", "fireball", "fireball",
@@ -105,8 +105,8 @@ func reset() -> void:
 	player_level = 1
 	player_exp = 0
 	total_battles = 0
-	hp = 30
-	max_hp = 30
+	hp = 40
+	max_hp = 40
 	lingqi = 0
 	mana_bonus = 0
 	deck.clear()
@@ -140,10 +140,10 @@ func add_exp(amount: int) -> int:
 	while player_exp >= exp_to_next_level():
 		player_exp -= exp_to_next_level()
 		player_level += 1
-		max_hp += 5
-		hp += 5
+		max_hp += 8
+		hp += 8
 		levels_gained += 1
-		EventBus.player_leveled_up.emit(player_level, 5)
+		EventBus.player_leveled_up.emit(player_level, 8)
 		print("[GameState] 升级！Lv.%d  max_hp=%d  hp=%d" % [player_level, max_hp, hp])
 	return levels_gained
 
@@ -297,8 +297,8 @@ func deserialize(data: Dictionary) -> void:
 	total_battles = data.get("total_battles", 0)
 	player_level = data.get("player_level", 1)
 	player_exp = data.get("player_exp", 0)
-	hp = data.get("hp", 30)
-	max_hp = data.get("max_hp", 30)
+	hp = data.get("hp", 40)
+	max_hp = data.get("max_hp", 40)
 	lingqi = data.get("lingqi", 0)
 	mana_bonus = data.get("mana_bonus", 0)
 	deck.assign(data.get("deck", []))

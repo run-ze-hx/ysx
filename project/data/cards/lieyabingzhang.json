@@ -1,0 +1,14 @@
+{
+  "id": "lieyabingzhang",
+  "name": "烈焰屏障",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "fire",
+  "cost": 1,
+  "description": "获得4护盾，本回合敌人每次攻击反伤5点",
+  "effects": [
+    {"kind": "BLOCK", "amount": 4, "target": "SELF"},
+    {"kind": "APPLY_STATUS", "amount": 5, "target": "SELF", "status_id": "thorns"}
+  ],
+  "illustration": "res://assets/art/card/lieyabingzhang.png"
+}

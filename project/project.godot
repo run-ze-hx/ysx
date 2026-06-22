@@ -38,10 +38,7 @@ window/icon="res://assets/art/icon/icon.png"
 
 [gui]
 
-# 默认字体：含中文全字符，修复 Web 导出乱码
-# 当前用微软雅黑 Regular（从 Windows 系统字体 msyh.ttc 提取首 face 为独立 TTF）
-# 后续可替换为开源思源黑体（SourceHanSansSC-Regular.otf）
-theme/custom_font="res://assets/fonts/main-font.ttf"
+"#é»è®¤å­ä½ï¼å«ä¸­æå¨å­ç¬¦ï¼ä¿®å¤Webå¯¼åºä¹±ç #å½åç¨å¾®è½¯éé»Regularï¼ä»Windowsç³»ç»å­ä½msyh.ttcæåé¦faceä¸ºç¬ç«TTFï¼#åç»­å¯æ¿æ¢ä¸ºå¼æºææºé»ä½ï¼SourceHanSansSC-Regular.otfï¼theme/custom_font"="res://assets/fonts/main-font.ttf"
 
 [input]
 

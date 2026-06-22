@@ -51,6 +51,8 @@ const NODE_BOSS_COLOR := Color(0.60, 0.20, 0.20, 1)
 const NODE_EVENT_COLOR := Color(0.25, 0.55, 0.70, 1)
 const NODE_REST_COLOR := Color(0.35, 0.60, 0.35, 1)
 const NODE_SHOP_COLOR := Color(0.80, 0.60, 0.20, 1)
+const NODE_TREASURE_COLOR := Color(0.85, 0.65, 0.90, 1)
+const NODE_BLOOD_COLOR := Color(0.75, 0.20, 0.30, 1)
 
 # -- 节点图标素材（500×500 PNG，圆形约占 90%） --
 const NODE_ICON_PATHS := {
@@ -356,9 +358,9 @@ func _generate_map() -> void:
 	# 即：l1_3→merge1, l2_4→merge1, l3_2→merge1
 	map_nodes["merge1"] = {
 		"id": "merge1", "layer": 5, "col": 1,
-		"type": "EVENT",
+		"type": "TREASURE",
 		"enemy_id": "",
-		"label": _node_label("EVENT", false), "visited": false
+		"label": _node_label("TREASURE", false), "visited": false
 	}
 	map_connections.append({"from": "l1_3", "to": "merge1"})
 	map_connections.append({"from": "l2_4", "to": "merge1"})
@@ -374,9 +376,10 @@ func _generate_map() -> void:
 	var b1_elites := ["b1_2", "b1_4"]
 	var b2_elites := ["b2_2", "b2_4"]
 
-	# 商店/休息/事件
-	var b_shop := ["b1_3"]  # 后半段商店
-	var b_rest := ["b2_3"]  # 后半段休息
+	# 商店/休息/献血
+	var b_shop := ["b2_3"]  # 后半段商店（移至右路）
+	var b_rest := ["b2_1"]  # 后半段休息（右路首节点）
+	var b_blood := ["b1_3"]  # 后半段献血（左路）
 
 	for i in range(b1_ids.size()):
 		var layer: int = 5 + i + 1  # layer 6-9
@@ -387,6 +390,8 @@ func _generate_map() -> void:
 			node_type = "SHOP"
 		elif b1_ids[i] in b_rest:
 			node_type = "REST"
+		elif b1_ids[i] in b_blood:
+			node_type = "BLOOD"
 		map_nodes[b1_ids[i]] = {
 			"id": b1_ids[i], "layer": layer, "col": 0.5,
 			"type": node_type,
@@ -403,6 +408,8 @@ func _generate_map() -> void:
 			node_type = "SHOP"
 		elif b2_ids[i] in b_rest:
 			node_type = "REST"
+		elif b2_ids[i] in b_blood:
+			node_type = "BLOOD"
 		map_nodes[b2_ids[i]] = {
 			"id": b2_ids[i], "layer": layer, "col": 1.5,
 			"type": node_type,
@@ -489,6 +496,12 @@ func _migrate_map_data() -> void:
 		map_nodes["merge1"]["layer"] = 5
 		changed = true
 		print("[WorldMap] 存档迁移: merge1.layer 4 → 5（修复与 l2_4 重叠）")
+	# v2 fix: merge1 改为 TREASURE 节点（老存档可能是 EVENT）
+	if map_nodes.has("merge1") and str(map_nodes["merge1"].get("type", "")) == "EVENT":
+		map_nodes["merge1"]["type"] = "TREASURE"
+		map_nodes["merge1"]["label"] = _node_label("TREASURE", map_nodes["merge1"].get("visited", false))
+		changed = true
+		print("[WorldMap] 存档迁移: merge1.type EVENT → TREASURE（新节点系统）")
 	if changed:
 		GameState.map_data["nodes"] = map_nodes.duplicate(true)
 		SaveService.save_game()
@@ -504,6 +517,8 @@ func _node_label(type: String, is_visited: bool) -> String:
 		"EVENT": return "奇遇" + mark
 		"REST": return "休息" + mark
 		"SHOP": return "商人" + mark
+		"TREASURE": return "宝藏" + mark
+		"BLOOD": return "献血" + mark
 	return "?" + mark
 
 
@@ -517,6 +532,8 @@ func _node_icon(type: String) -> String:
 		"EVENT": return "卷"
 		"REST": return "宿"
 		"SHOP": return "商"
+		"TREASURE": return "宝"
+		"BLOOD": return "血"
 	return "?"
 
 
@@ -529,6 +546,8 @@ func _node_color(type: String) -> Color:
 		"EVENT": return NODE_EVENT_COLOR
 		"REST": return NODE_REST_COLOR
 		"SHOP": return NODE_SHOP_COLOR
+		"TREASURE": return NODE_TREASURE_COLOR
+		"BLOOD": return NODE_BLOOD_COLOR
 	return Color.WHITE
 
 
@@ -721,6 +740,12 @@ func _on_node_selected(node_id: String) -> void:
 		"SHOP":
 			title = "商  游方商人"
 			body = "可用灵石购买法宝与功法"
+		"TREASURE":
+			title = "宝  先人遗宝"
+			body = "古修洞府之中，法宝静待有缘人\n\n★ 必定获得一件随机法宝 ★"
+		"BLOOD":
+			title = "血  滴血立誓"
+			body = "以血饲器，立誓斩敌\n\n-8 HP，换取本关 +20% 伤害倍率\n（到下次休息前）"
 		"START":
 			title = "✦  起点"
 			body = "你已经在这里了"
@@ -794,11 +819,59 @@ func _on_enter_node() -> void:
 			# 恢复音效放在最前，确保点击进入立即播放
 			AudioManager.play_sfx("rest_recover")
 			GameState.hp = min(GameState.max_hp, GameState.hp + 10)
+			# 休息时清除"献血强化"效果
+			GameState.variables.erase("blood_oath_active")
 			_log_event("休息片刻，恢复 10 HP")
 			SaveService.save_game()
 			_refresh_map()
 		"SHOP":
 			_open_shop()
+		"TREASURE":
+			_grant_treasure_reward()
+		"BLOOD":
+			_do_blood_oath()
+
+
+## 宝藏节点：必定给一件随机法宝（存入owned_relics）
+func _grant_treasure_reward() -> void:
+	AudioManager.play_sfx("rest_recover")
+	var pool: Array = []
+	for relic_id in ContentRegistry.get_all_relic_ids():
+		# 排除已有同名的
+		var owned: Array = GameState.variables.get("owned_relics", [])
+		if relic_id in owned:
+			continue
+		pool.append(relic_id)
+	if pool.is_empty():
+		# 全都有了，回退给灵石
+		GameState.lingqi += 150
+		_log_event("宝藏空空，只得灵石 +150")
+	else:
+		var picked: String = pool[randi() % pool.size()]
+		var owned: Array = GameState.variables.get("owned_relics", [])
+		owned.append(picked)
+		GameState.variables["owned_relics"] = owned
+		var relic_data = ContentRegistry.get_relic(picked)
+		_log_event("获得法宝：%s" % relic_data.get("name", picked))
+	SaveService.save_game()
+	_refresh_map()
+
+
+## 献血节点：-8 HP，换取本关 +20% 伤害倍率（下次休息前有效）
+func _do_blood_oath() -> void:
+	if GameState.hp <= 8:
+		_log_event("气血不足，献血失败")
+		_refresh_map()
+		return
+	AudioManager.play_sfx("hit")
+	GameState.hp -= 8
+	# 叠加 ×1.2 倍率
+	var current_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
+	GameState.variables["player_damage_mult"] = current_mult * 1.2
+	GameState.variables["blood_oath_active"] = true
+	_log_event("滴血立誓！HP -8，本关伤害 +20%%（→×%.2f）" % float(GameState.variables["player_damage_mult"]))
+	SaveService.save_game()
+	_refresh_map()
 
 
 func _lock_other_branches(chosen_id: String) -> void:
@@ -1009,11 +1082,13 @@ func _generate_shop_inventory() -> void:
 		})
 
 	# 随机选取3-4张功法手牌（不含已在牌组的）
+	# 商店卖 ATTACK/SKILL/DEFEND/SPELL/ASSAULT（不卖 DERIVED 衍生卡）
 	var available_cards: Array = []
 	for card_id in ContentRegistry.cards:
 		if str(card_id) not in GameState.deck:
 			var card = ContentRegistry.get_card(str(card_id))
-			if card.get("type", "") in ["ATTACK", "SKILL"]:
+			var ctype: String = card.get("type", "")
+			if ctype in ["ATTACK", "SKILL", "DEFEND", "SPELL", "ASSAULT"]:
 				available_cards.append(card_id)
 
 	var card_count: int = min(3, available_cards.size())

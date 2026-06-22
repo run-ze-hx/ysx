@@ -1,0 +1,14 @@
+{
+  "id": "poxiandaji",
+  "name": "破绽打击",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "造成5点伤害，并额外累积敌人3点破绽值",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 5, "target": "ENEMY"},
+    {"kind": "ADD_STAGGER", "amount": 3, "target": "ENEMY"}
+  ],
+  "illustration": "res://assets/art/card/poxiandaji.png"
+}

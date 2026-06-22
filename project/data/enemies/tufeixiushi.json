@@ -12,5 +12,5 @@
     {"kind": "DEFEND", "amount": 5, "target": "SELF", "display": "灵气护盾 5"},
     {"kind": "ATTACK", "amount": 9, "target": "PLAYER", "display": "蛮力横劈 9"}
   ],
-  "drops": {"lingqi": 9, "cards": [], "relics": ["relic_lingfu"], "elixirs": []}
+  "drops": {"lingqi": 9, "cards": ["break_formation"], "relics": ["relic_lingfu"], "elixirs": []}
 }

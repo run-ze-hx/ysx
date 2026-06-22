@@ -7,10 +7,10 @@
   "sprite": "res://assets/art/enemy/qianniansheyao.png",
   "bg": "res://assets/art/bg/snake_cave.jpg",
   "intents": [
-    {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "蛇尾横扫 12"},
-    {"kind": "DEFEND", "amount": 10, "target": "SELF", "display": "蛇鳞护体 10"},
-    {"kind": "ATTACK", "amount": 15, "target": "PLAYER", "display": "毒牙噬咬 15", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 3, "target": "ENEMY"}]},
-    {"kind": "ATTACK", "amount": 8, "target": "PLAYER", "display": "缠绕绞杀 8"}
+    {"kind": "ATTACK", "amount": 12, "target": "PLAYER", "display": "蛇尾横扫 12·施加脆弱", "effects": [{"kind": "APPLY_STATUS", "status_id": "vulnerable", "amount": 2, "target": "PLAYER"}]},
+    {"kind": "DEFEND", "amount": 10, "target": "SELF", "display": "蛇鳞护体 10护盾·蓄毒", "effects": [{"kind": "APPLY_STATUS", "status_id": "strength", "amount": 2, "target": "SELF"}]},
+    {"kind": "ATTACK", "amount": 15, "target": "PLAYER", "display": "毒牙噬咬 15·灼烧", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 3, "target": "ENEMY"}]},
+    {"kind": "ATTACK", "amount": 8, "target": "PLAYER", "display": "缠绕绞杀 8·虚弱", "effects": [{"kind": "APPLY_STATUS", "status_id": "weak", "amount": 2, "target": "PLAYER"}]}
   ],
   "drops": {"lingqi": 18, "cards": ["leitingzhan", "hanbingci"], "relics": ["relic_huxinyu"], "elixirs": ["elixir_huixuedan"]}
 }

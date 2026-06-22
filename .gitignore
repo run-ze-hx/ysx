@@ -1,0 +1,18 @@
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*
+.edgeone-build/
+
+# Claude Code / Agents
+.claude/
+.agents/
+skills-lock.json
+
+# Build artifacts
+*.zip
+
+# Godot editor cache
+project/.godot/editor/
+project/.godot/imported/
+project/.godot/uid_cache.bin

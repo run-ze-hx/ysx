@@ -1,0 +1,12 @@
+{
+  "id": "relic_jingcifu",
+  "name": "荆棘符",
+  "tags": ["uncommon", "relic"],
+  "type": "PASSIVE",
+  "description": "受到攻击时，反弹3点伤害给敌人",
+  "shop_price": 150,
+  "passive_effects": [
+    {"kind": "THORNS", "amount": 3}
+  ],
+  "illustration": "res://assets/art/relic/relic_jingcifu.png"
+}

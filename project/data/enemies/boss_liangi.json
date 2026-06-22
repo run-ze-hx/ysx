@@ -2,16 +2,16 @@
   "id": "boss_liangi",
   "name": "瓶颈·灵气风暴",
   "tags": ["boss", "qi", "breakthrough"],
-  "max_hp": 500,
+  "max_hp": 180,
   "ai": "pattern",
   "sprite": "res://assets/art/enemy/boss_liangi.png",
   "bg": "res://assets/art/bg/breakthrough_storm.jpg",
   "intents": [
-    {"kind": "ATTACK", "amount": 25, "target": "PLAYER", "display": "灵气冲击 25"},
-    {"kind": "DEFEND", "amount": 30, "target": "SELF", "display": "灵压护壁 30"},
-    {"kind": "ATTACK", "amount": 25, "target": "PLAYER", "display": "瓶颈崩裂 25"},
-    {"kind": "CAST", "amount": 10, "target": "PLAYER", "display": "真元紊乱 10", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 2, "target": "ENEMY"}]},
-    {"kind": "ATTACK", "amount": 25, "target": "PLAYER", "display": "渡劫天雷 25"}
+    {"kind": "ATTACK", "amount": 14, "target": "PLAYER", "display": "灵气冲击 14·脆弱", "effects": [{"kind": "APPLY_STATUS", "status_id": "vulnerable", "amount": 2, "target": "PLAYER"}]},
+    {"kind": "DEFEND", "amount": 18, "target": "SELF", "display": "灵压护壁 18·蓄势+3力", "effects": [{"kind": "APPLY_STATUS", "status_id": "strength", "amount": 3, "target": "SELF"}]},
+    {"kind": "ATTACK", "amount": 14, "target": "PLAYER", "display": "瓶颈崩裂 14·虚弱", "effects": [{"kind": "APPLY_STATUS", "status_id": "weak", "amount": 2, "target": "PLAYER"}]},
+    {"kind": "CAST", "amount": 8, "target": "PLAYER", "display": "真元紊乱 8·自燃", "effects": [{"kind": "APPLY_STATUS", "status_id": "burn", "amount": 2, "target": "ENEMY"}]},
+    {"kind": "ATTACK", "amount": 22, "target": "PLAYER", "display": "渡劫天雷 22·必中"}
   ],
   "drops": {"lingqi": 30, "cards": ["wuxingpo"], "relics": ["relic_huxinyu"], "elixirs": ["elixir_pozhangdan"]}
 }
