@@ -715,14 +715,21 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	tex_rect.modulate.a = 0.0
 
 	var base_pos: Vector2
-	var e_rect: Rect2 = enemy_section.get_global_rect()
-	var p_rect: Rect2 = player_section.get_global_rect()
-	if target == "enemy":
-		base_pos = e_rect.position + e_rect.size * 0.5
+	if target == "enemy" and is_instance_valid(enemy_sprite):
+		# 贴图正中心略偏上（命中躯干位置）
+		base_pos = enemy_sprite.global_position + Vector2(0, -30)
+	elif target == "player" and is_instance_valid(player_sprite):
+		base_pos = player_sprite.global_position + Vector2(0, -30)
 	else:
-		base_pos = p_rect.position + p_rect.size * 0.5
+		# fallback：用 section 中心
+		var e_rect: Rect2 = enemy_section.get_global_rect()
+		var p_rect: Rect2 = player_section.get_global_rect()
+		base_pos = (e_rect.position + e_rect.size * 0.5) if target == "enemy" else (p_rect.position + p_rect.size * 0.5)
+	# 随机偏移避免同源伤害数字（如烈焰闪主伤+条件伤害）完全重叠
+	base_pos.x += randf_range(-28.0, 28.0)
+	base_pos.y += randf_range(-12.0, 12.0)
 	base_pos.x -= base_size.x * 0.5
-	base_pos.y -= base_size.y * 0.5 - (16 if tier > 0 else 0)
+	base_pos.y -= base_size.y * 0.5
 	tex_rect.global_position = base_pos
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
@@ -1759,6 +1766,7 @@ func _screen_shake(intensity: float, duration: float) -> void:
 
 var _hit_stopping: bool = false
 var _battle_concluding: bool = false  # 防止 victory 重复触发慢镜头
+var _player_hurting: bool = false     # 防止受击反馈叠加
 ## 命中顿帧：瞬间把 Engine.time_scale 压到极低，duration 秒（真实时间）后恢复。
 ## 重击、破绽、击杀等关键时刻调用，极大增强打击感。
 func _hit_stop(duration: float) -> void:
@@ -1776,6 +1784,36 @@ func _kill_slow_mo(duration: float) -> void:
 	Engine.time_scale = 0.35
 	await get_tree().create_timer(duration, true, false, true)
 	Engine.time_scale = 1.0
+
+
+## 主角受击反馈：红闪 + 击退 + HP条染色 + 局部震屏
+func _player_hurt_fx(damage: int) -> void:
+	if damage <= 0 or not is_instance_valid(player_sprite):
+		return
+	# 红闪 modulate
+	var prev_mod: Color = player_sprite.modulate
+	player_sprite.modulate = Color(1.8, 0.45, 0.45)
+	# 击退：记录原 x，向左 22px 再回到原位
+	var prev_x: float = player_sprite.position.x
+	var knockback: float = 22.0 if damage >= 8 else 14.0
+	var tw := create_tween()
+	tw.tween_property(player_sprite, "modulate", prev_mod, 0.35).set_ease(Tween.EASE_OUT)
+	# 位置：用 parallel tween 做往返
+	var tw_pos := create_tween()
+	tw_pos.tween_property(player_sprite, "position:x", prev_x - knockback, 0.07).set_ease(Tween.EASE_OUT)
+	tw_pos.tween_property(player_sprite, "position:x", prev_x, 0.20).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	# HP 条闪红
+	if is_instance_valid(player_hp_bar):
+		var hp_prev: Color = player_hp_bar.modulate
+		player_hp_bar.modulate = Color(1.7, 0.4, 0.4)
+		var tw2 := create_tween()
+		tw2.tween_property(player_hp_bar, "modulate", hp_prev, 0.5).set_ease(Tween.EASE_OUT)
+	# 受击局部震屏（整体震，但强度弱于命中敌人）
+	if damage >= 10:
+		_screen_shake(6.0, 0.20)
+		_hit_stop(0.06)
+	elif damage >= 5:
+		_screen_shake(3.5, 0.14)
 
 
 ## 破绽条上方 +N 飘字（金色）
@@ -2028,6 +2066,7 @@ func _execute_enemy_intent() -> void:
 				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
+			_player_hurt_fx(actual)
 			# 攻击意图附加的状态效果（如虚弱、脆弱）
 			_apply_intent_side_effects(current_intent)
 			# 荆棘反伤：玩家有 thorns 状态时，敌人每次命中反弹伤害
@@ -2078,6 +2117,7 @@ func _execute_enemy_intent() -> void:
 				AudioManager.play_sfx("player_hurt")
 			_show_damage_flash()
 			_show_damage_number(actual, "player", "normal")
+			_player_hurt_fx(actual)
 			_apply_intent_side_effects(current_intent)
 			# 法术命中也触发荆棘
 			if actual > 0 and player_statuses.has("thorns"):
