@@ -1,0 +1,14 @@
+{
+  "id": "jinshenjue",
+  "name": "金身诀",
+  "type": "DEFEND",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 2,
+  "description": "获得12点护盾，下回合-1真元",
+  "effects": [
+    {"kind": "BLOCK", "amount": 12, "target": "SELF"},
+    {"kind": "ADD_MANA_NEXT_TURN", "amount": -1, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/jinshenjue.png"
+}

@@ -59,6 +59,9 @@ var player_block: int = 0
 var player_hp_battle: int = 30
 var player_max_hp_battle: int = 30
 var player_statuses: Dictionary = {}
+# BLOCK 成长：每打出一张防御卡 +1（封顶 +3），让防御流派也能滚雪球
+var block_growth_stacks: int = 0
+const BLOCK_GROWTH_CAP: int = 3
 
 # 敌人状态
 var enemy_id: String = ""
@@ -809,6 +812,7 @@ func start_battle(enemy: String) -> void:
 	player_max_hp_battle = GameState.max_hp
 	player_block = 0
 	player_statuses = {}
+	block_growth_stacks = 0
 	max_mana = GameState.get_current_mana()
 
 	enemy_max_hp = enemy_data.get("max_hp", 50)
@@ -943,10 +947,13 @@ func _start_player_turn() -> void:
 	battle_turn += 1
 	is_player_turn = true
 	current_mana = max_mana
-	# 凝神效果：发放上回合积累的额外真元+额外抽牌
-	if pending_next_turn_mana > 0:
-		current_mana += pending_next_turn_mana
-		_log("  [color=cyan]凝神生效：+%d 真元[/color]" % pending_next_turn_mana)
+	# 凝神/金身诀：发放上回合积累的真元调整（正或负）+ 额外抽牌
+	if pending_next_turn_mana != 0:
+		current_mana = max(0, current_mana + pending_next_turn_mana)
+		if pending_next_turn_mana > 0:
+			_log("  [color=cyan]凝神生效：+%d 真元[/color]" % pending_next_turn_mana)
+		else:
+			_log("  [color=orange]金身诀反噬：%d 真元[/color]" % pending_next_turn_mana)
 		pending_next_turn_mana = 0
 	if pending_next_turn_draw > 0:
 		for _i in range(pending_next_turn_draw):
@@ -1400,12 +1407,19 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_set_player_anim("defend")
 				# 应用护盾倍率（精英奖励"防御护盾+30%"可叠加）
 				var block_mult: float = float(GameState.variables.get("player_block_mult", 1.0))
-				var block_gained: int = int(round(amount * block_mult))
+				# BLOCK 成长加成：本战每打过一张防御卡 +1（封顶+3）
+				var growth_bonus: int = min(block_growth_stacks, BLOCK_GROWTH_CAP)
+				var block_gained: int = int(round((amount + growth_bonus) * block_mult))
 				player_block += block_gained
-				_log("  获得 [color=blue]%d 护盾[/color]" % block_gained)
+				if growth_bonus > 0:
+					_log("  获得 [color=blue]%d 护盾[/color] [color=gold](成长 +%d)[/color]" % [block_gained, growth_bonus])
+				else:
+					_log("  获得 [color=blue]%d 护盾[/color]" % block_gained)
 				EventBus.block_gained.emit("player", block_gained)
 				AudioManager.play_sfx("bell")
 				_show_shield_effect()
+				# 累加成长层数（封顶）
+				block_growth_stacks = min(block_growth_stacks + 1, BLOCK_GROWTH_CAP)
 		"DRAW":
 			if target == "SELF":
 				for _i in range(amount):
@@ -1420,11 +1434,15 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				current_mana += amount
 				_log("  [color=cyan]+%d 真元[/color]" % amount)
 		"ADD_MANA_NEXT_TURN":
-			# 凝神：下回合开始时发放额外真元+额外抽2张牌
+			# 凝神（amount>0）：下回合 +真元 + 额外抽 2 牌
+			# 金身诀（amount<0）：仅下回合扣真元，不抽牌
 			if target == "SELF":
 				pending_next_turn_mana += amount
-				pending_next_turn_draw += 2
-				_log("  [color=cyan]下回合获得 +%d 真元，额外抽 2 张牌[/color]" % amount)
+				if amount > 0:
+					pending_next_turn_draw += 2
+					_log("  [color=cyan]下回合获得 +%d 真元，额外抽 2 张牌[/color]" % amount)
+				else:
+					_log("  [color=orange]下回合 %d 真元[/color]" % amount)
 		"BREAK_BUFF":
 			var buff_list: Array[String] = ["strength"]
 			var removed_count: int = 0

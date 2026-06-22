@@ -4,23 +4,73 @@
 	"max_hp": 80,
 	"bg": "res://assets/art/bg/breakthrough_storm.jpg",
 	"intents": [
-		{"kind": "ATTACK", "amount": 12, "display": "⚡ 雷劈 12"},
-		{"kind": "ATTACK", "amount": 15, "display": "⚡ 魔焰 15"},
-		{"kind": "DEFEND", "amount": 8, "display": "魔障 8"},
-		{"kind": "CAST", "amount": 20, "display": "⚡ 劫雷天降 20"},
-		{"kind": "ATTACK", "amount": 18, "display": "⚡ 魔修现身 18"},
-		{"kind": "BUFF", "amount": 3, "display": "蓄力 +3"}
+		{
+			"kind": "ATTACK",
+			"amount": 12,
+			"display": "⚡ 雷劈 12"
+		},
+		{
+			"kind": "ATTACK",
+			"amount": 15,
+			"display": "⚡ 魔焰 15"
+		},
+		{
+			"kind": "DEFEND",
+			"amount": 8,
+			"display": "魔障 8"
+		},
+		{
+			"kind": "CAST",
+			"amount": 18,
+			"display": "⚡ 劫雷天降 20"
+		},
+		{
+			"kind": "ATTACK",
+			"amount": 18,
+			"display": "⚡ 魔修现身 18"
+		},
+		{
+			"kind": "BUFF",
+			"amount": 3,
+			"display": "蓄力 +3"
+		}
 	],
 	"ai": "boss",
-	"tags": ["boss", "demon"],
+	"tags": [
+		"boss",
+		"demon"
+	],
 	"drop_table": {
-		"lingqi": {"min": 25, "max": 40},
+		"lingqi": {
+			"min": 25,
+			"max": 40
+		},
 		"items": [
-			{"id": "wuxingpo", "type": "card", "chance": 0.5},
-			{"id": "wuxinglunzhuan", "type": "card", "chance": 0.5},
-			{"id": "leijifu", "type": "relic", "chance": 0.4},
-			{"id": "huixuedan", "type": "elixir", "chance": 0.6},
-			{"id": "pozhangedan", "type": "elixir", "chance": 0.3}
+			{
+				"id": "wuxingpo",
+				"type": "card",
+				"chance": 0.5
+			},
+			{
+				"id": "wuxinglunzhuan",
+				"type": "card",
+				"chance": 0.5
+			},
+			{
+				"id": "leijifu",
+				"type": "relic",
+				"chance": 0.4
+			},
+			{
+				"id": "huixuedan",
+				"type": "elixir",
+				"chance": 0.6
+			},
+			{
+				"id": "pozhangedan",
+				"type": "elixir",
+				"chance": 0.3
+			}
 		]
 	}
 }

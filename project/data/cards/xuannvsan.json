@@ -1,0 +1,14 @@
+{
+  "id": "xuannvsan",
+  "name": "玄女伞",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "获得5点护盾，本回合敌人每次攻击反伤3点",
+  "effects": [
+    {"kind": "BLOCK", "amount": 5, "target": "SELF"},
+    {"kind": "APPLY_STATUS", "amount": 3, "target": "SELF", "status_id": "thorns"}
+  ],
+  "illustration": "res://assets/art/card/xuannvsan.png"
+}
