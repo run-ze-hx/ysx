@@ -355,7 +355,7 @@ func _generate_map() -> void:
 	# 路线1第4节点、路线2第5节点、路线3第3节点 → 汇合为1个节点
 	# 即：l1_3→merge1, l2_4→merge1, l3_2→merge1
 	map_nodes["merge1"] = {
-		"id": "merge1", "layer": 4, "col": 1,
+		"id": "merge1", "layer": 5, "col": 1,
 		"type": "EVENT",
 		"enemy_id": "",
 		"label": _node_label("EVENT", false), "visited": false
@@ -466,6 +466,7 @@ func _load_map_from_state() -> void:
 	map_nodes = GameState.map_data.get("nodes", {})
 	map_connections = GameState.map_data.get("connections", [])
 	MAP_TOTAL_LAYERS = GameState.map_data.get("depth", 11)
+	_migrate_map_data()
 	# 同步visited状态
 	for node_id in map_nodes:
 		if node_id in GameState.visited_nodes:
@@ -477,6 +478,20 @@ func _load_map_from_state() -> void:
 				map_nodes[node_id]["enemy_id"] = ""
 			else:
 				map_nodes[node_id]["enemy_id"] = str(eid)
+
+
+## 修复历史存档中已知的地图结构问题。每次加载存档时跑一遍，幂等。
+func _migrate_map_data() -> void:
+	var changed: bool = false
+	# v1 fix: merge1 曾被错误地放在 layer 4，和 l2_4 重叠在 (960, 653)，
+	# 导致 disabled 的 merge1 orb（z-order 在上层）吞掉 l2_4 的点击。
+	if map_nodes.has("merge1") and int(map_nodes["merge1"].get("layer", 0)) == 4:
+		map_nodes["merge1"]["layer"] = 5
+		changed = true
+		print("[WorldMap] 存档迁移: merge1.layer 4 → 5（修复与 l2_4 重叠）")
+	if changed:
+		GameState.map_data["nodes"] = map_nodes.duplicate(true)
+		SaveService.save_game()
 
 
 func _node_label(type: String, is_visited: bool) -> String:
@@ -568,7 +583,6 @@ func _create_node_buttons() -> void:
 			orb.mouse_entered.connect(func(): orb.modulate = Color(1.12, 1.08, 0.95, 1.0))
 			orb.mouse_exited.connect(func(): orb.modulate = Color(1.0, 1.0, 1.0, 1.0))
 		container.add_child(orb)
-
 		# 节点类型标签
 		var type_lbl = Label.new()
 		type_lbl.text = _node_label(node_type, is_visited)
