@@ -1469,13 +1469,13 @@ func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
 	desc_lbl.custom_minimum_size = Vector2(0, 18)
 	mid.add_child(desc_lbl)
 
-	# 右侧"升级"提示
+	# 右侧"升级"按钮文字
 	var arrow := Label.new()
-	arrow.text = "→"
+	arrow.text = "升级"
 	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	arrow.add_theme_font_size_override("font_size", 22)
+	arrow.add_theme_font_size_override("font_size", 16)
 	arrow.add_theme_color_override("font_color", REST_TEXT_GOLD)
-	arrow.custom_minimum_size = Vector2(30, 0)
+	arrow.custom_minimum_size = Vector2(56, 0)
 	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hbox.add_child(arrow)
 

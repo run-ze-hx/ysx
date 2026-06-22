@@ -213,32 +213,37 @@ func _create_dynamic_ui() -> void:
 	enemy_status_icons.add_theme_constant_override("separation", 3)
 	battle_area.add_child(enemy_status_icons)
 
-	# === 敌人破绽(Stagger)条 ===
+	# === 敌人破绽(Stagger)条（加大，半透明深底，金边）===
 	var stagger_bar := ProgressBar.new()
 	stagger_bar.name = "EnemyStaggerBar"
 	stagger_bar.max_value = 5
 	stagger_bar.value = 0
-	stagger_bar.custom_minimum_size = Vector2(140, 12)
+	stagger_bar.custom_minimum_size = Vector2(220, 18)
 	var sb_style = StyleBoxFlat.new()
-	sb_style.bg_color = Color(0.12, 0.10, 0.08, 0.85)
-	sb_style.set_corner_radius_all(3)
-	sb_style.set_border_width_all(1)
-	sb_style.border_color = Color(0.6, 0.5, 0.2, 0.7)
+	sb_style.bg_color = Color(0.10, 0.08, 0.06, 0.9)
+	sb_style.set_corner_radius_all(5)
+	sb_style.set_border_width_all(2)
+	sb_style.border_color = Color(0.78, 0.66, 0.43, 0.9)
+	sb_style.set_content_margin_all(2)
 	stagger_bar.add_theme_stylebox_override("background", sb_style)
 	var sb_fill = StyleBoxFlat.new()
-	sb_fill.bg_color = Color(1.0, 0.75, 0.25)
-	sb_fill.set_corner_radius_all(3)
+	sb_fill.bg_color = Color(1.0, 0.78, 0.28)
+	sb_fill.set_corner_radius_all(4)
+	sb_fill.set_content_margin_all(2)
+	sb_fill.shadow_color = Color(1.0, 0.65, 0.2, 0.6)
+	sb_fill.shadow_size = 8
 	stagger_bar.add_theme_stylebox_override("fill", sb_fill)
 	battle_area.add_child(stagger_bar)
 	# 破绽条上叠一个Label用于显示文字
 	var stagger_label := Label.new()
 	stagger_label.name = "StaggerLabel"
-	stagger_label.add_theme_font_size_override("font_size", 11)
+	stagger_label.add_theme_font_size_override("font_size", 13)
 	stagger_label.add_theme_color_override("font_color", Color(1, 0.95, 0.7))
 	stagger_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	stagger_label.add_theme_constant_override("outline_size", 2)
+	stagger_label.add_theme_constant_override("outline_size", 3)
 	stagger_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stagger_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stagger_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	stagger_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stagger_bar.add_child(stagger_label)
 
@@ -318,14 +323,14 @@ func _position_dynamic_ui() -> void:
 		enemy_hp_bar.global_position.y + hp_bar_h + 5
 	)
 
-	# 敌人破绽条（HP条下方22px，状态图标栏下方）
+	# 敌人破绽条（HP条下方24px，状态图标栏下方；加宽加高）
 	var stagger_bar := battle_area.get_node_or_null("EnemyStaggerBar")
 	if stagger_bar != null:
 		stagger_bar.global_position = Vector2(
 			enemy_hp_bar.global_position.x,
 			enemy_hp_bar.global_position.y + hp_bar_h + 24
 		)
-		stagger_bar.size = Vector2(p_bar_w, 12)
+		stagger_bar.size = Vector2(p_bar_w, 18)
 
 	# === 卡牌基准Y：容器高度=CARD_H，卡片填满容器，rest_y=0 ===
 	card_rest_y = 0.0
@@ -764,16 +769,16 @@ func start_battle(enemy: String) -> void:
 	enemy_ai_type = enemy_data.get("ai", "aggressive")
 	intent_index = 0
 
-	# 破绽(Stagger)阈值：默认5，精英8，Boss按数据/HP比例决定
+	# 破绽(Stagger)阈值：默认3，精英5，Boss 8-10（降低门槛让破绽更频繁触发）
 	enemy_stagger = 0
 	enemy_is_staggered = false
 	var enemy_tags_for_stagger: Array = enemy_data.get("tags", [])
 	if enemy_tags_for_stagger.has("boss"):
-		enemy_stagger_max = int(enemy_data.get("stagger_max", 15))
-	elif enemy_tags_for_stagger.has("elite"):
 		enemy_stagger_max = int(enemy_data.get("stagger_max", 8))
-	else:
+	elif enemy_tags_for_stagger.has("elite"):
 		enemy_stagger_max = int(enemy_data.get("stagger_max", 5))
+	else:
+		enemy_stagger_max = int(enemy_data.get("stagger_max", 3))
 
 	# 招架与蓄势每场战斗重置
 	player_parry_active = false
@@ -1314,6 +1319,11 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				_show_damage_number(actual, "enemy", damage_type)
 				if actual > 0:
 					AudioManager.play_sfx("enemy_hurt")
+				# 重击震屏：实际伤害越大震得越厉害
+				if actual >= 15:
+					_screen_shake(8.0, 0.22)
+				elif actual >= 8:
+					_screen_shake(4.0, 0.14)
 				# 命中后累积破绽值（破绽状态持续到敌人回合开始，期间不再累积）
 				_add_enemy_stagger(1)
 				# 火球术使用后永久+1伤害（下次拿到该牌伤害更高）
@@ -1637,13 +1647,79 @@ func _compute_stance_bonus(source: Dictionary) -> int:
 func _add_enemy_stagger(amount: int) -> void:
 	if enemy_is_staggered:
 		return  # 破绽状态下不再累积
+	var prev_stagger: int = enemy_stagger
 	enemy_stagger += amount
+	# 破绽条数值跳动反馈（金色 +N 飘字）
+	if amount > 0 and not enemy_is_staggered:
+		_show_stagger_pop(amount, prev_stagger, enemy_stagger_max)
 	if enemy_stagger >= enemy_stagger_max and enemy_hp > 0:
 		enemy_is_staggered = true
 		enemy_stagger = 0
 		_log("  [color=gold]★★ 敌人进入破绽状态！本回合所有伤害×2 ★★[/color]")
 		AudioManager.play_sfx("shield_break")
+		_trigger_stagger_proc_fx()
 	_update_stagger_ui()
+
+
+## 破绽触发时的视觉爆发：敌人红色闪烁 + 轻微震屏
+func _trigger_stagger_proc_fx() -> void:
+	# 敌人精灵红闪
+	if is_instance_valid(enemy_sprite):
+		var prev_mod := enemy_sprite.modulate
+		enemy_sprite.modulate = Color(1.6, 0.4, 0.4)
+		var tw := create_tween()
+		tw.tween_property(enemy_sprite, "modulate", prev_mod, 0.35).set_ease(Tween.EASE_OUT)
+	# 破绽条脉冲
+	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	if bar:
+		var prev_scale := bar.scale
+		bar.scale = prev_scale * 1.3
+		var tw2 := create_tween()
+		tw2.tween_property(bar, "scale", prev_scale, 0.25).set_ease(Tween.EASE_OUT)
+	# 整屏轻震
+	_screen_shake(6.0, 0.18)
+
+
+## 整屏震动：强度 px, 持续 秒
+func _screen_shake(intensity: float, duration: float) -> void:
+	var root := get_tree().root
+	var vp := root.get_viewport() if root else null
+	var canvas := vp.get_final_transform() if vp else Transform2D.IDENTITY
+	# 简化：直接抖 battle_area
+	if not is_instance_valid(battle_area):
+		return
+	var orig := battle_area.position
+	var tw := create_tween()
+	var steps: int = max(2, int(duration / 0.03))
+	for i in range(steps):
+		var angle := randf() * TAU
+		var decay := 1.0 - float(i) / float(steps)
+		var offs := Vector2(cos(angle), sin(angle)) * intensity * decay
+		tw.tween_property(battle_area, "position", orig + offs, 0.03)
+	tw.tween_property(battle_area, "position", orig, 0.03)
+
+
+## 破绽条上方 +N 飘字（金色）
+func _show_stagger_pop(amount: int, prev: int, mx: int) -> void:
+	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
+	if bar == null:
+		return
+	var pop := Label.new()
+	pop.text = "+%d" % amount
+	pop.add_theme_font_size_override("font_size", 16)
+	pop.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	pop.add_theme_color_override("font_outline_color", Color.BLACK)
+	pop.add_theme_constant_override("outline_size", 3)
+	pop.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 放在破绽条上方
+	var bar_global: Vector2 = bar.global_position
+	pop.global_position = bar_global + Vector2(bar.size.x * 0.5 - 12, -22)
+	pop.z_index = 200
+	battle_area.add_child(pop)
+	var tw := create_tween()
+	tw.tween_property(pop, "global_position:y", pop.global_position.y - 24, 0.5).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pop, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(pop.queue_free)
 
 
 ## 更新破绽UI（在_enemy_stagger_bar上）
@@ -1653,14 +1729,45 @@ func _update_stagger_ui() -> void:
 	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
 	if bar == null:
 		return
+	var fill_style := bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if enemy_is_staggered:
 		bar.value = bar.max_value
-		bar.modulate = Color(1.0, 0.3, 0.3)
-		(bar.get_child(0) as Label).text = "★破绽★"
+		bar.modulate = Color(1.0, 0.35, 0.35)
+		(bar.get_child(0) as Label).text = "★ 破绽 ×2 ★"
+		# 破绽状态：边框变红 + 发光
+		if fill_style:
+			fill_style.bg_color = Color(1.0, 0.4, 0.3)
+			fill_style.shadow_color = Color(1.0, 0.2, 0.2, 0.9)
+			fill_style.shadow_size = 12
+		# 持续脉冲
+		if not bar.has_meta("pulse_tween"):
+			var pt := create_tween().set_loops()
+			pt.tween_property(bar, "scale", Vector2(1.05, 1.08), 0.35).set_ease(Tween.EASE_IN_OUT)
+			pt.tween_property(bar, "scale", Vector2(1.0, 1.0), 0.35).set_ease(Tween.EASE_IN_OUT)
+			bar.set_meta("pulse_tween", pt)
 	elif enemy_stagger_max > 0:
 		bar.value = enemy_stagger
-		bar.modulate = Color(1.0, 0.85, 0.3)
-		(bar.get_child(0) as Label).text = "韧 %d/%d" % [enemy_stagger, enemy_stagger_max]
+		# 临满时金光更盛（66%+）
+		if enemy_stagger * 3 >= enemy_stagger_max * 2:
+			bar.modulate = Color(1.2, 0.95, 0.5)
+			if fill_style:
+				fill_style.bg_color = Color(1.0, 0.85, 0.3)
+				fill_style.shadow_color = Color(1.0, 0.7, 0.2, 0.8)
+				fill_style.shadow_size = 10
+		else:
+			bar.modulate = Color(1.0, 0.85, 0.3)
+			if fill_style:
+				fill_style.bg_color = Color(1.0, 0.78, 0.28)
+				fill_style.shadow_color = Color(1.0, 0.65, 0.2, 0.5)
+				fill_style.shadow_size = 6
+		(bar.get_child(0) as Label).text = "韧性 %d/%d" % [enemy_stagger, enemy_stagger_max]
+		# 清除脉冲 tween
+		if bar.has_meta("pulse_tween"):
+			var pt: Tween = bar.get_meta("pulse_tween")
+			if pt:
+				pt.kill()
+			bar.remove_meta("pulse_tween")
+			bar.scale = Vector2(1.0, 1.0)
 	else:
 		bar.value = 0
 		(bar.get_child(0) as Label).text = ""

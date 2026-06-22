@@ -50,10 +50,10 @@ func _create_choices() -> void:
 			# 后续精英：流派强化（按当前流派给3选1）
 			subtitle_label.text = "战胜精英！选择一项流派强化……"
 			choices = _get_school_upgrade_choices(school_id)
-			# 追加 2 个通用选项
+			# 追加 2 个通用选项（流派强化里已有 +15 HP，这里不重复给 max_hp）
 			choices.append({
-				"text": "❤ 提升10点最大生命值", "desc": "最大生命+10，当前HP也+10",
-				"effect": "max_hp"
+				"text": "🔥 灵力激增（所有伤害+10%）", "desc": "全局伤害倍率 ×1.1（可叠加）",
+				"effect": "damage_mult_small"
 			})
 			choices.append({
 				"text": "💰 获得200灵石", "desc": "灵石+200，可用于商店购买法宝和功法",
@@ -160,6 +160,11 @@ func _on_choice(effect: String) -> void:
 			var new_mult: float = current_mult * 1.25
 			GameState.variables["player_damage_mult"] = new_mult
 			print("[RewardScene] 选择：伤害倍率×1.25 → mult=%.3f" % new_mult)
+		"damage_mult_small":
+			var cur_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
+			var new_mult: float = cur_mult * 1.10
+			GameState.variables["player_damage_mult"] = new_mult
+			print("[RewardScene] 选择：伤害倍率×1.10 → mult=%.3f" % new_mult)
 		"fire_affinity":
 			GameState.variables["fire_affinity"] = true
 			print("[RewardScene] 选择：火焰亲和 → 火属性手牌消耗-1")
