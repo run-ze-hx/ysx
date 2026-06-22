@@ -1047,10 +1047,110 @@ func _update_backpack_content() -> void:
 
 # --- 休息点（二选一：回血 or 升级卡牌）---
 
+# 休息点面板主题色
+const REST_PANEL_BG := Color(0.10, 0.14, 0.12, 0.97)         # 深墨青
+const REST_PANEL_BG_TOP := Color(0.14, 0.20, 0.17, 0.97)     # 顶部稍亮
+const REST_PANEL_BORDER := Color(0.78, 0.66, 0.43, 0.9)      # 古铜金边
+const REST_PANEL_BORDER_INNER := Color(0.55, 0.45, 0.28, 0.6) # 内层细边
+const REST_TEXT_GOLD := Color(0.94, 0.86, 0.65, 1)
+const REST_TEXT_MAIN := Color(0.92, 0.88, 0.80, 1)
+const REST_TEXT_DIM := Color(0.70, 0.66, 0.58, 0.9)
+const REST_CHOICE_HEAL := Color(0.30, 0.55, 0.40, 1)         # 翠绿（炼气养神）
+const REST_CHOICE_HEAL_HV := Color(0.42, 0.70, 0.52, 1)
+const REST_CHOICE_UPGRADE := Color(0.62, 0.50, 0.22, 1)      # 古金（参悟精进）
+const REST_CHOICE_UPGRADE_HV := Color(0.82, 0.66, 0.30, 1)
+
+
 func _close_rest_panel() -> void:
 	if rest_panel and is_instance_valid(rest_panel):
 		rest_panel.queue_free()
 	rest_panel = null
+
+
+## 构造休息点弹窗背景（圆角 + 双层金边 + 阴影 + 顶部高光）
+func _rest_make_panel(w: int, h: int) -> Panel:
+	var inner = Panel.new()
+	inner.size = Vector2(w, h)
+	var style := StyleBoxFlat.new()
+	style.bg_color = REST_PANEL_BG
+	style.border_color = REST_PANEL_BORDER
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(16)
+	style.shadow_color = Color(0, 0, 0, 0.55)
+	style.shadow_size = 14
+	style.shadow_offset = Vector2(0, 6)
+	inner.add_theme_stylebox_override("panel", style)
+	# 内层装饰细边（古铜色，偏内 6px）
+	var inner_border = Panel.new()
+	var inset := 6
+	inner_border.position = Vector2(inset, inset)
+	inner_border.size = Vector2(w - inset * 2, h - inset * 2)
+	var ib_style := StyleBoxFlat.new()
+	ib_style.bg_color = Color(0, 0, 0, 0)
+	ib_style.border_color = REST_PANEL_BORDER_INNER
+	ib_style.set_border_width_all(1)
+	ib_style.set_corner_radius_all(13)
+	inner_border.add_theme_stylebox_override("panel", ib_style)
+	inner.add_child(inner_border)
+	return inner
+
+
+## 构造一张大选择卡片（icon + 标题 + 描述 + hover 发光）
+func _rest_make_choice_card(icon: String, title: String, desc: String, base_color: Color, hover_color: Color) -> Button:
+	var btn = Button.new()
+	btn.custom_minimum_size = Vector2(230, 180)
+	btn.size = Vector2(230, 180)
+	btn.flat = true
+	btn.mouse_default_cursor_shape(Control.CURSOR_POINTING_HAND)
+
+	# 正常/hover/按下三套样式
+	var mk_style := func(c: Color, glow: float) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(c.r, c.g, c.b, 0.22)
+		s.border_color = Color(c.r, c.g, c.b, 0.85)
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(14)
+		s.set_content_margin_all(12)
+		if glow > 0:
+			s.shadow_color = Color(c.r, c.g, c.b, glow)
+			s.shadow_size = 18
+			s.shadow_offset = Vector2(0, 0)
+		return s
+	btn.add_theme_stylebox_override("normal", mk_style(base_color, 0))
+	btn.add_theme_stylebox_override("hover", mk_style(hover_color, 0.55))
+	btn.add_theme_stylebox_override("pressed", mk_style(hover_color, 0.8))
+	btn.add_theme_stylebox_override("focus", mk_style(base_color, 0))
+
+	# 内容容器：竖排 icon / 标题 / 描述
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 6)
+	btn.add_child(vbox)
+
+	var icon_lbl := Label.new()
+	icon_lbl.text = icon
+	icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon_lbl.add_theme_font_size_override("font_size", 38)
+	vbox.add_child(icon_lbl)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 19)
+	title_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	vbox.add_child(title_lbl)
+
+	var desc_lbl := Label.new()
+	desc_lbl.text = desc
+	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc_lbl.add_theme_font_size_override("font_size", 13)
+	desc_lbl.add_theme_color_override("font_color", REST_TEXT_MAIN)
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.custom_minimum_size = Vector2(200, 0)
+	vbox.add_child(desc_lbl)
+	return btn
 
 
 func _open_rest_choice() -> void:
@@ -1060,55 +1160,96 @@ func _open_rest_choice() -> void:
 	rest_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	rest_panel.z_index = 60
 
-	var dim = ColorRect.new()
+	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color(0, 0, 0, 0.65)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rest_panel.add_child(dim)
 
-	var inner = Panel.new()
-	var panel_w := 480
-	var panel_h := 300
+	var panel_w := 580
+	var panel_h := 400
 	var viewport_size := get_viewport_rect().size
+	var inner := _rest_make_panel(panel_w, panel_h)
 	inner.position = Vector2((viewport_size.x - panel_w) * 0.5, (viewport_size.y - panel_h) * 0.5)
-	inner.size = Vector2(panel_w, panel_h)
-	_style_parchment_panel(inner)
 	rest_panel.add_child(inner)
 
-	var title = Label.new()
+	# 顶部装饰图标
+	var emblem := Label.new()
+	emblem.text = "✦"
+	emblem.position = Vector2(0, 22)
+	emblem.size = Vector2(panel_w, 36)
+	emblem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	emblem.add_theme_font_size_override("font_size", 28)
+	emblem.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	inner.add_child(emblem)
+
+	var title := Label.new()
 	title.text = "宿  休息"
-	title.position = Vector2(0, 20)
+	title.position = Vector2(0, 62)
 	title.size = Vector2(panel_w, 36)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", PARCHMENT_INK)
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", REST_TEXT_GOLD)
 	inner.add_child(title)
 
-	var desc = Label.new()
+	var desc := Label.new()
 	desc.text = "找到一处安全之地，请选择一项"
-	desc.position = Vector2(0, 64)
-	desc.size = Vector2(panel_w, 28)
+	desc.position = Vector2(0, 104)
+	desc.size = Vector2(panel_w, 24)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.add_theme_font_size_override("font_size", 14)
-	desc.add_theme_color_override("font_color", PARCHMENT_INK)
+	desc.add_theme_color_override("font_color", REST_TEXT_DIM)
 	inner.add_child(desc)
 
-	var heal_amt: int = max(10, int(round(GameState.max_hp * 0.3)))
-	var heal_btn = Button.new()
-	heal_btn.text = "炼气养神\n恢复 %d HP" % heal_amt
-	heal_btn.position = Vector2(30, 110)
-	heal_btn.size = Vector2(200, 140)
-	heal_btn.add_theme_font_size_override("font_size", 15)
-	heal_btn.pressed.connect(_rest_choice_heal)
-	inner.add_child(heal_btn)
+	# 装饰分隔线（金色细线 + 两端菱形点缀）
+	var sep := HSeparator.new()
+	sep.position = Vector2(120, 138)
+	sep.size = Vector2(panel_w - 240, 6)
+	var sep_style := StyleBoxFlat.new()
+	sep_style.bg_color = Color(0.78, 0.66, 0.43, 0.35)
+	sep.add_theme_stylebox_override("separator", sep_style)
+	inner.add_child(sep)
 
-	var upgrade_btn = Button.new()
-	upgrade_btn.text = "参悟精进\n升级一张卡牌"
-	upgrade_btn.position = Vector2(250, 110)
-	upgrade_btn.size = Vector2(200, 140)
-	upgrade_btn.add_theme_font_size_override("font_size", 15)
+	# 两张选择卡片，居中并排
+	var cards_container := HBoxContainer.new()
+	cards_container.position = Vector2(40, 162)
+	cards_container.size = Vector2(panel_w - 80, 190)
+	cards_container.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_container.add_theme_constant_override("separation", 24)
+	inner.add_child(cards_container)
+
+	var heal_amt: int = max(10, int(round(GameState.max_hp * 0.3)))
+	var heal_btn := _rest_make_choice_card(
+		"✿", "炼气养神", "恢复 %d HP" % heal_amt,
+		REST_CHOICE_HEAL, REST_CHOICE_HEAL_HV
+	)
+	heal_btn.pressed.connect(_rest_choice_heal)
+	cards_container.add_child(heal_btn)
+
+	var upgrade_btn := _rest_make_choice_card(
+		"✦", "参悟精进", "升级一张卡牌",
+		REST_CHOICE_UPGRADE, REST_CHOICE_UPGRADE_HV
+	)
 	upgrade_btn.pressed.connect(_rest_choice_show_upgrade)
-	inner.add_child(upgrade_btn)
+	cards_container.add_child(upgrade_btn)
+
+	# 底部离开按钮
+	var leave_btn := Button.new()
+	leave_btn.text = "离开"
+	leave_btn.position = Vector2(panel_w * 0.5 - 70, panel_h - 54)
+	leave_btn.size = Vector2(140, 34)
+	leave_btn.add_theme_font_size_override("font_size", 14)
+	UITheme.style_as_secondary(leave_btn)
+	leave_btn.pressed.connect(_close_rest_panel)
+	inner.add_child(leave_btn)
+
+	# 入场动画
+	inner.modulate.a = 0.0
+	inner.scale = Vector2(0.92, 0.92)
+	inner.pivot_offset = Vector2(panel_w * 0.5, panel_h * 0.5)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(inner, "modulate:a", 1.0, 0.18).set_ease(Tween.EASE_OUT)
+	tween.tween_property(inner, "scale", Vector2(1.0, 1.0), 0.18).set_ease(Tween.EASE_OUT)
 
 	add_child(rest_panel)
 
@@ -1128,51 +1269,80 @@ func _rest_choice_show_upgrade() -> void:
 	for child in rest_panel.get_children():
 		child.queue_free()
 
-	var panel_w := 640
-	var panel_h := 480
+	var panel_w := 720
+	var panel_h := 540
 	var viewport_size := get_viewport_rect().size
 
-	var dim = ColorRect.new()
+	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color(0, 0, 0, 0.65)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rest_panel.add_child(dim)
 
-	var inner = Panel.new()
+	var inner := _rest_make_panel(panel_w, panel_h)
 	inner.position = Vector2((viewport_size.x - panel_w) * 0.5, (viewport_size.y - panel_h) * 0.5)
-	inner.size = Vector2(panel_w, panel_h)
-	_style_parchment_panel(inner)
 	rest_panel.add_child(inner)
 
-	var title = Label.new()
-	title.text = "参悟精进 — 选择要升级的卡牌"
-	title.position = Vector2(0, 18)
+	var emblem := Label.new()
+	emblem.text = "✦"
+	emblem.position = Vector2(0, 20)
+	emblem.size = Vector2(panel_w, 32)
+	emblem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	emblem.add_theme_font_size_override("font_size", 24)
+	emblem.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	inner.add_child(emblem)
+
+	var title := Label.new()
+	title.text = "参悟精进"
+	title.position = Vector2(0, 56)
 	title.size = Vector2(panel_w, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", PARCHMENT_INK)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", REST_TEXT_GOLD)
 	inner.add_child(title)
 
-	var hint = Label.new()
-	hint.text = "升级后：攻击+2  防御+3  治疗+3  抽牌+1"
-	hint.position = Vector2(0, 54)
-	hint.size = Vector2(panel_w, 22)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", PARCHMENT_INK)
-	inner.add_child(hint)
+	var subtitle := Label.new()
+	subtitle.text = "选择一张卡牌进行升级"
+	subtitle.position = Vector2(0, 92)
+	subtitle.size = Vector2(panel_w, 22)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", REST_TEXT_DIM)
+	inner.add_child(subtitle)
 
-	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(20, 90)
-	scroll.size = Vector2(panel_w - 40, panel_h - 150)
+	# 升级规则提示（带背景的 chip）
+	var hint := Panel.new()
+	hint.position = Vector2(panel_w * 0.5 - 200, 120)
+	hint.size = Vector2(400, 26)
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.18, 0.14, 0.10, 0.7)
+	hint_style.border_color = Color(0.62, 0.50, 0.22, 0.7)
+	hint_style.set_border_width_all(1)
+	hint_style.set_corner_radius_all(13)
+	hint_style.set_content_margin_all(4)
+	hint.add_theme_stylebox_override("panel", hint_style)
+	inner.add_child(hint)
+	var hint_lbl := Label.new()
+	hint_lbl.text = "★ 攻击 +2   防御 +3   治疗 +3   抽牌 +1"
+	hint_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_lbl.add_theme_font_size_override("font_size", 12)
+	hint_lbl.add_theme_color_override("font_color", REST_TEXT_MAIN)
+	hint.add_child(hint_lbl)
+
+	# 卡牌列表（滚动）
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(30, 162)
+	scroll.size = Vector2(panel_w - 60, panel_h - 220)
 	inner.add_child(scroll)
 
-	var vbox = VBoxContainer.new()
+	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 8)
 	scroll.add_child(vbox)
 
-	# 收集可升级的牌位索引（同名卡每次升一张）
+	# 收集可升级的牌位索引
 	var upgradeable_indices: Array[int] = []
 	for i in range(GameState.deck.size()):
 		var cid: String = GameState.deck[i]
@@ -1180,32 +1350,132 @@ func _rest_choice_show_upgrade() -> void:
 			upgradeable_indices.append(i)
 
 	if upgradeable_indices.is_empty():
-		var empty = Label.new()
+		var empty := Label.new()
 		empty.text = "（牌组中没有可升级的卡牌）"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.add_theme_color_override("font_color", PARCHMENT_INK)
+		empty.custom_minimum_size = Vector2(0, 80)
+		empty.add_theme_font_size_override("font_size", 14)
+		empty.add_theme_color_override("font_color", REST_TEXT_DIM)
 		vbox.add_child(empty)
 	else:
 		for i in upgradeable_indices:
 			var cid: String = GameState.deck[i]
 			var card = ContentRegistry.get_card(cid)
-			var btn = Button.new()
-			btn.text = "%s（%d真）— %s" % [
-				str(card.get("name", cid)),
-				int(card.get("cost", 0)),
-				str(card.get("description", ""))
-			]
-			btn.custom_minimum_size = Vector2(0, 38)
-			btn.add_theme_font_size_override("font_size", 13)
-			btn.pressed.connect(_rest_upgrade_card.bind(i))
-			vbox.add_child(btn)
+			vbox.add_child(_rest_make_deck_card_button(i, card))
 
-	var back_btn = Button.new()
+	var back_btn := Button.new()
 	back_btn.text = "返回"
-	back_btn.position = Vector2(panel_w * 0.5 - 70, panel_h - 44)
-	back_btn.size = Vector2(140, 30)
+	back_btn.position = Vector2(panel_w * 0.5 - 70, panel_h - 50)
+	back_btn.size = Vector2(140, 34)
+	back_btn.add_theme_font_size_override("font_size", 14)
+	UITheme.style_as_secondary(back_btn)
 	back_btn.pressed.connect(_open_rest_choice)
 	inner.add_child(back_btn)
+
+	# 入场动画
+	inner.modulate.a = 0.0
+	inner.scale = Vector2(0.95, 0.95)
+	inner.pivot_offset = Vector2(panel_w * 0.5, panel_h * 0.5)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(inner, "modulate:a", 1.0, 0.16).set_ease(Tween.EASE_OUT)
+	tween.tween_property(inner, "scale", Vector2(1.0, 1.0), 0.16).set_ease(Tween.EASE_OUT)
+
+
+## 牌组中每张卡牌的升级按钮（左侧 emoji 图标 + 中间名称/费用 + 右侧描述）
+func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 58)
+	btn.flat = true
+	btn.mouse_default_cursor_shape(Control.CURSOR_POINTING_HAND)
+
+	# 卡牌类型配色
+	var type_str := str(card.get("type", "ATTACK"))
+	var accent: Color = Color(0.62, 0.50, 0.22, 1)
+	match type_str:
+		"ATTACK": accent = Color(0.80, 0.32, 0.28, 1)
+		"DEFEND":  accent = Color(0.36, 0.56, 0.82, 1)
+		"SPELL":   accent = Color(0.58, 0.42, 0.78, 1)
+		"ASSAULT": accent = Color(0.82, 0.56, 0.28, 1)
+		_:         accent = Color(0.62, 0.50, 0.22, 1)
+
+	var mk := func(hover: bool) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.10, 0.13, 0.15, 0.75) if not hover else Color(0.16, 0.20, 0.18, 0.9)
+		s.border_color = accent if hover else Color(accent.r, accent.g, accent.b, 0.55)
+		s.set_border_width_all(2 if hover else 1)
+		s.set_corner_radius_all(10)
+		s.set_content_margin_all(10)
+		s.content_margin_left = 14
+		s.content_margin_right = 14
+		if hover:
+			s.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+			s.shadow_size = 12
+		return s
+	btn.add_theme_stylebox_override("normal", mk(false))
+	btn.add_theme_stylebox_override("hover", mk(true))
+	btn.add_theme_stylebox_override("pressed", mk(true))
+	btn.add_theme_stylebox_override("focus", mk(false))
+
+	# 横向布局容器（Button 本身不会自动排版子节点）
+	var hbox := HBoxContainer.new()
+	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hbox.alignment = BoxContainer.ALIGNMENT_BEGIN
+	hbox.add_theme_constant_override("separation", 12)
+	btn.add_child(hbox)
+
+	# 左侧 emoji 图标（按类型）
+	var icon := Label.new()
+	icon.text = { "ATTACK": "⚔", "DEFEND": "⛨", "SPELL": "✦", "ASSAULT": "☂" }.get(type_str, "❖")
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.add_theme_font_size_override("font_size", 26)
+	icon.add_theme_color_override("font_color", accent)
+	icon.custom_minimum_size = Vector2(44, 0)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hbox.add_child(icon)
+
+	# 中间文本容器
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 2)
+	hbox.add_child(mid)
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	mid.add_child(name_row)
+
+	var name_lbl := Label.new()
+	name_lbl.text = str(card.get("name", "?"))
+	name_lbl.add_theme_font_size_override("font_size", 16)
+	name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	name_row.add_child(name_lbl)
+
+	var cost_lbl := Label.new()
+	cost_lbl.text = "[ %d 真 ]" % int(card.get("cost", 0))
+	cost_lbl.add_theme_font_size_override("font_size", 12)
+	cost_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+	name_row.add_child(cost_lbl)
+
+	var desc_lbl := Label.new()
+	desc_lbl.text = str(card.get("description", ""))
+	desc_lbl.add_theme_font_size_override("font_size", 12)
+	desc_lbl.add_theme_color_override("font_color", REST_TEXT_MAIN)
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.custom_minimum_size = Vector2(0, 18)
+	mid.add_child(desc_lbl)
+
+	# 右侧"升级"提示
+	var arrow := Label.new()
+	arrow.text = "→"
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arrow.add_theme_font_size_override("font_size", 22)
+	arrow.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	arrow.custom_minimum_size = Vector2(30, 0)
+	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hbox.add_child(arrow)
+
+	btn.pressed.connect(_rest_upgrade_card.bind(deck_index))
+	return btn
 
 
 func _rest_upgrade_card(deck_index: int) -> void:
