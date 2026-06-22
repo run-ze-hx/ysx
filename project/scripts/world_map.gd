@@ -1088,13 +1088,27 @@ func _build_deck_tab() -> void:
 		return
 
 	for cid in order:
-		var card: Dictionary = ContentRegistry.get_card(cid)
-		var card_name: String = str(card.get("name", cid))
+		var is_upgraded: bool = cid.ends_with("+")
+		var lookup_id: String = cid.trim_suffix("+")
+		var card: Dictionary = ContentRegistry.get_card(lookup_id)
+		var card_name: String = str(card.get("name", lookup_id))
 		var cost: int = int(card.get("cost", 0))
 		var desc: String = str(card.get("description", ""))
 		var count: int = int(counts[cid])
 
+		# 升级后：描述换成升级数值
+		if is_upgraded:
+			desc = _upgraded_card_desc(card)
+
 		var card_panel := _bp_add_card(Color(0.55, 0.45, 0.30, 0.6))
+		# 升级卡额外加金色边
+		if is_upgraded:
+			var s := card_panel.get_theme_stylebox("panel")
+			if s is StyleBoxFlat:
+				var ss: StyleBoxFlat = (s as StyleBoxFlat).duplicate()
+				ss.border_color = REST_TEXT_GOLD
+				ss.set_border_width_all(2)
+				card_panel.add_theme_stylebox_override("panel", ss)
 
 		var hbox := HBoxContainer.new()
 		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1126,20 +1140,56 @@ func _build_deck_tab() -> void:
 		vbox.add_theme_constant_override("separation", 2)
 		hbox.add_child(vbox)
 
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		vbox.add_child(name_row)
+
 		var name_lbl := Label.new()
 		name_lbl.text = card_name + ("  ×%d" % count if count > 1 else "")
 		name_lbl.add_theme_font_size_override("font_size", 18)
 		name_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
-		vbox.add_child(name_lbl)
+		name_row.add_child(name_lbl)
+
+		# 升级标记：金色 +
+		if is_upgraded:
+			var plus_lbl := Label.new()
+			plus_lbl.text = "+"
+			plus_lbl.add_theme_font_size_override("font_size", 22)
+			plus_lbl.add_theme_color_override("font_color", REST_TEXT_GOLD)
+			# 发光描边
+			plus_lbl.add_theme_color_override("font_shadow_color", Color(0.85, 0.65, 0.25, 0.9))
+			plus_lbl.add_theme_constant_override("shadow_offset_y", 1)
+			plus_lbl.add_theme_constant_override("shadow_outline_size", 2)
+			name_row.add_child(plus_lbl)
 
 		if not desc.is_empty():
 			var desc_lbl := Label.new()
 			desc_lbl.text = desc
 			desc_lbl.add_theme_font_size_override("font_size", 14)
-			desc_lbl.add_theme_color_override("font_color", REST_TEXT_DIM)
+			desc_lbl.add_theme_color_override("font_color", REST_TEXT_DIM if not is_upgraded else REST_TEXT_MAIN)
 			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			vbox.add_child(desc_lbl)
+
+
+## 计算升级后卡的描述：把 effects 数值加上升级加成，拼成新描述
+func _upgraded_card_desc(card: Dictionary) -> String:
+	var effects = card.get("effects", [])
+	if effects.is_empty():
+		# 无 effects（纯描述型卡），直接在原描述后加 ★ 标记
+		return str(card.get("description", "")) + "  ★已升级"
+	# 按 effects 合成简短数值串
+	var parts: Array[String] = []
+	for eff in effects:
+		var kind: String = str(eff.get("kind", ""))
+		var amount: int = int(eff.get("amount", 0))
+		match kind:
+			"DAMAGE": parts.append("伤害 %d" % (amount + 2))
+			"BLOCK":  parts.append("格挡 %d" % (amount + 3))
+			"HEAL":   parts.append("治疗 %d" % (amount + 3))
+			"DRAW":   parts.append("抽牌 %d" % (amount + 1))
+			_:        parts.append("%s %d" % [kind, amount])
+	return "、".join(parts)
 
 
 # --- 法宝 tab（底部含灵宠占位）---
@@ -1757,8 +1807,50 @@ func _rest_upgrade_card(cid: String) -> void:
 		return
 	_log_event("参悟精进：升级了 %s ×%d" % [str(card.get("name", cid)), upgraded])
 	_close_rest_panel()
+	_show_upgrade_toast(str(card.get("name", cid)))
 	SaveService.save_game()
 	_refresh_map()
+
+
+## 升级成功金色飘字（屏幕中央偏上，上浮+淡出）
+func _show_upgrade_toast(card_name: String) -> void:
+	var toast := Label.new()
+	toast.text = "升级成功"
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.add_theme_font_size_override("font_size", 34)
+	toast.add_theme_color_override("font_color", REST_TEXT_GOLD)
+	# 描边发光，增强金色感
+	toast.add_theme_color_override("font_shadow_color", Color(0.55, 0.42, 0.18, 0.9))
+	toast.add_theme_constant_override("shadow_offset_x", 0)
+	toast.add_theme_constant_override("shadow_offset_y", 2)
+	toast.add_theme_constant_override("shadow_outline_size", 2)
+
+	var sub := Label.new()
+	sub.text = "%s  已精进" % card_name
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 16)
+	sub.add_theme_color_override("font_color", REST_TEXT_MAIN)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 6)
+	vbox.set_anchors_preset(Control.PRESET_CENTER)
+	vbox.position = Vector2(-160, -120)
+	vbox.size = Vector2(320, 100)
+	vbox.modulate.a = 0.0
+	vbox.add_child(toast)
+	vbox.add_child(sub)
+	add_child(vbox)
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(vbox, "modulate:a", 1.0, 0.18).set_ease(Tween.EASE_OUT)
+	tw.tween_property(vbox, "position:y", vbox.position.y - 24, 0.7).set_ease(Tween.EASE_OUT)
+	# 0.7s 后开始淡出
+	var tw2 := create_tween()
+	tw2.tween_interval(0.75)
+	tw2.tween_property(vbox, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
+	tw2.tween_callback(vbox.queue_free)
 
 
 # --- 商店 ---

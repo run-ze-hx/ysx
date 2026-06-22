@@ -684,9 +684,12 @@ func _show_shield_effect() -> void:
 
 
 ## 显示伤害数字飘字
-func _show_damage_number(amount: int, target: String = "enemy", damage_type: String = "normal") -> void:
+## 显示伤害飘字。
+## tier: 0=白字(普通×1) / 1=黄字(半破×1.5) / 2=红字(满破×2)，字号和尺寸随 tier 递增
+func _show_damage_number(amount: int, target: String = "enemy", damage_type: String = "normal", tier: int = 0) -> void:
 	if amount <= 0:
 		return
+	# 治疗单独走绿字通道
 	var color_key = "red"
 	match damage_type:
 		"fire": color_key = "red"
@@ -694,14 +697,21 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 		"lightning": color_key = "gold"
 		"heal": color_key = "green"
 		_: color_key = "red"
-
+	# tier 2 用 red 纹理，tier 1 用 gold 纹理，tier 0 也用 red 但 label 染白
+	if tier == 1:
+		color_key = "gold"
 	if not _damage_number_textures.has(color_key):
 		return
+
+	# 三档尺寸/字号：基础 / +50% / +120%
+	var size_mult: float = [1.0, 1.5, 2.2][tier]
+	var base_size := Vector2(40, 22) * size_mult
+	var font_size: int = [20, 30, 42][tier]
 
 	var tex_rect = TextureRect.new()
 	tex_rect.texture = _damage_number_textures[color_key]
 	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	tex_rect.custom_minimum_size = Vector2(40, 20)
+	tex_rect.custom_minimum_size = base_size
 	tex_rect.modulate.a = 0.0
 
 	var base_pos: Vector2
@@ -709,12 +719,10 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	var p_rect: Rect2 = player_section.get_global_rect()
 	if target == "enemy":
 		base_pos = e_rect.position + e_rect.size * 0.5
-		base_pos.x -= 20
-		base_pos.y -= 10
 	else:
 		base_pos = p_rect.position + p_rect.size * 0.5
-		base_pos.x -= 20
-		base_pos.y -= 10
+	base_pos.x -= base_size.x * 0.5
+	base_pos.y -= base_size.y * 0.5 - (16 if tier > 0 else 0)
 	tex_rect.global_position = base_pos
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(tex_rect)
@@ -723,18 +731,53 @@ func _show_damage_number(amount: int, target: String = "enemy", damage_type: Str
 	num_label.text = str(amount)
 	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	num_label.size = tex_rect.custom_minimum_size
-	num_label.add_theme_font_size_override("font_size", 16)
-	num_label.add_theme_color_override("font_color", Color.WHITE)
-	num_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	num_label.add_theme_constant_override("outline_size", 3)
+	num_label.size = base_size
+	num_label.add_theme_font_size_override("font_size", font_size)
+	match tier:
+		2:
+			# 满破红字：鲜红 + 深红描边
+			num_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.28))
+			num_label.add_theme_color_override("font_outline_color", Color(0.45, 0.05, 0.05))
+			num_label.add_theme_constant_override("outline_size", 7)
+		1:
+			# 半破黄字：金色 + 琥珀描边
+			num_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+			num_label.add_theme_color_override("font_outline_color", Color(0.55, 0.35, 0.08))
+			num_label.add_theme_constant_override("outline_size", 5)
+		_:
+			# 普通白字
+			num_label.add_theme_color_override("font_color", Color.WHITE)
+			num_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			num_label.add_theme_constant_override("outline_size", 3)
+	if tier > 0:
+		# 弹射入场：从 0.4 → 1.25 → 1.0
+		num_label.scale = Vector2(0.4, 0.4)
+		num_label.pivot_offset = base_size * 0.5
 	tex_rect.add_child(num_label)
 
 	var tween = create_tween()
-	tween.tween_property(tex_rect, "modulate:a", 1.0, 0.1)
-	tween.tween_property(tex_rect, "global_position:y", base_pos.y - 30, 0.4)
-	tween.tween_interval(0.2)
-	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.3)
+	if tier == 2:
+		# 红字：淡入 + 弹射 + 上浮更高 + 停留更长
+		tween.tween_property(tex_rect, "modulate:a", 1.0, 0.08)
+		tween.parallel().tween_property(num_label, "scale", Vector2(1.3, 1.3), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(num_label, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+		tween.tween_property(tex_rect, "global_position:y", base_pos.y - 60, 0.5)
+		tween.tween_interval(0.3)
+		tween.tween_property(tex_rect, "modulate:a", 0.0, 0.4)
+	elif tier == 1:
+		# 黄字：轻弹射
+		tween.tween_property(tex_rect, "modulate:a", 1.0, 0.08)
+		tween.parallel().tween_property(num_label, "scale", Vector2(1.2, 1.2), 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(num_label, "scale", Vector2(1.0, 1.0), 0.10).set_ease(Tween.EASE_OUT)
+		tween.tween_property(tex_rect, "global_position:y", base_pos.y - 45, 0.45)
+		tween.tween_interval(0.2)
+		tween.tween_property(tex_rect, "modulate:a", 0.0, 0.35)
+	else:
+		# 白字：直接淡入上浮
+		tween.tween_property(tex_rect, "modulate:a", 1.0, 0.1)
+		tween.tween_property(tex_rect, "global_position:y", base_pos.y - 30, 0.4)
+		tween.tween_interval(0.2)
+		tween.tween_property(tex_rect, "modulate:a", 0.0, 0.3)
 	tween.tween_callback(tex_rect.queue_free)
 
 
@@ -1294,16 +1337,23 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				if enemy_statuses.has("vulnerable"):
 					vuln_mult = 1.5
 				base_amount = int(base_amount * vuln_mult)
-				# 破绽(Stagger)：破绽状态下受到的伤害×2
-				var stagger_mult: int = 2 if enemy_is_staggered else 1
-				var total_amount: int = base_amount * stagger_mult
+				# 破绽(Stagger) 三档增伤：普通×1 / 半破(50%+)×1.5 / 满破×2
+				var stagger_tier: int = 0
+				var stagger_mult: float = 1.0
+				if enemy_is_staggered:
+					stagger_tier = 2
+					stagger_mult = 2.0
+				elif enemy_stagger_max > 0 and enemy_stagger * 2 >= enemy_stagger_max:
+					stagger_tier = 1
+					stagger_mult = 1.5
+				var total_amount: int = int(round(base_amount * stagger_mult))
 				var actual: int = max(0, total_amount - enemy_block)
 				enemy_block = max(0, enemy_block - total_amount)
 				enemy_hp -= actual
-				if enemy_is_staggered:
-					_log("  造成 [color=red]%d 伤害[/color] [color=gold]★破绽×2！★[/color]" % actual)
-				else:
-					_log("  造成 [color=red]%d 伤害[/color]" % actual)
+				match stagger_tier:
+					2: _log("  造成 [color=red]%d 伤害[/color] [color=gold]★破绽×2！★[/color]" % actual)
+					1: _log("  造成 [color=yellow]%d 伤害[/color] [color=yellow]◆破绽×1.5[/color]" % actual)
+					_: _log("  造成 [color=red]%d 伤害[/color]" % actual)
 				if enemy_block > 0:
 					_log("  [color=blue]破盾 %d[/color]" % (total_amount - actual))
 				EventBus.damage_dealt.emit("enemy", actual, damage_type)
@@ -1316,14 +1366,22 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 					_:
 						AudioManager.play_sfx("slash")
 				_show_hit_effect(damage_type)
-				_show_damage_number(actual, "enemy", damage_type)
+				_show_damage_number(actual, "enemy", damage_type, stagger_tier)
 				if actual > 0:
 					AudioManager.play_sfx("enemy_hurt")
-				# 重击震屏：实际伤害越大震得越厉害
-				if actual >= 15:
-					_screen_shake(8.0, 0.22)
-				elif actual >= 8:
-					_screen_shake(4.0, 0.14)
+				# 震屏 + 顿帧：按破绽档位递增（tier 2 最强）
+				match stagger_tier:
+					2:
+						_screen_shake(9.0, 0.24)
+						_hit_stop(0.10)
+					1:
+						_screen_shake(5.0, 0.16)
+						_hit_stop(0.05)
+					_:
+						if actual >= 15:
+							_screen_shake(6.0, 0.18)
+						elif actual >= 8:
+							_screen_shake(3.0, 0.12)
 				# 命中后累积破绽值（破绽状态持续到敌人回合开始，期间不再累积）
 				_add_enemy_stagger(1)
 				# 火球术使用后永久+1伤害（下次拿到该牌伤害更高）
@@ -1699,6 +1757,27 @@ func _screen_shake(intensity: float, duration: float) -> void:
 	tw.tween_property(battle_area, "position", orig, 0.03)
 
 
+var _hit_stopping: bool = false
+var _battle_concluding: bool = false  # 防止 victory 重复触发慢镜头
+## 命中顿帧：瞬间把 Engine.time_scale 压到极低，duration 秒（真实时间）后恢复。
+## 重击、破绽、击杀等关键时刻调用，极大增强打击感。
+func _hit_stop(duration: float) -> void:
+	if _hit_stopping:
+		return
+	_hit_stopping = true
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(duration, true, false, true)  # ignore_time_scale=true
+	Engine.time_scale = 1.0
+	_hit_stopping = false
+
+
+## 击杀慢镜头：time_scale 压到 0.35，duration 秒后恢复。
+func _kill_slow_mo(duration: float) -> void:
+	Engine.time_scale = 0.35
+	await get_tree().create_timer(duration, true, false, true)
+	Engine.time_scale = 1.0
+
+
 ## 破绽条上方 +N 飘字（金色）
 func _show_stagger_pop(amount: int, prev: int, mx: int) -> void:
 	var bar := battle_area.get_node_or_null("EnemyStaggerBar")
@@ -1747,8 +1826,8 @@ func _update_stagger_ui() -> void:
 			bar.set_meta("pulse_tween", pt)
 	elif enemy_stagger_max > 0:
 		bar.value = enemy_stagger
-		# 临满时金光更盛（66%+）
-		if enemy_stagger * 3 >= enemy_stagger_max * 2:
+		# 半破50%+：金光更盛（与伤害黄字档同步）
+		if enemy_stagger * 2 >= enemy_stagger_max:
 			bar.modulate = Color(1.2, 0.95, 0.5)
 			if fill_style:
 				fill_style.bg_color = Color(1.0, 0.85, 0.3)
@@ -2020,13 +2099,16 @@ func _execute_enemy_intent() -> void:
 
 
 func _on_battle_victory() -> void:
-	if not is_player_turn and result_panel.visible:
+	if _battle_concluding:
 		return
+	_battle_concluding = true
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	player_sprite.play("idle")  # 胜利保持常态
 	# 复位scale：若最后一击是attack(1.476)，tween还在等0.6s还原，这里立即归位避免"变大又变小"
 	player_sprite.scale = Vector2(0.8, 0.8)
+	# 击杀慢镜头：time_scale 压到 0.35 持续 450ms，再进入结算界面
+	await _kill_slow_mo(0.45)
 	_log("[color=gold]★ 战斗胜利！★[/color]")
 	EventBus.battle_ended.emit(true, enemy_id)
 	AudioManager.play_sfx("victory")
@@ -2099,8 +2181,9 @@ func _on_battle_victory() -> void:
 
 
 func _on_battle_defeat() -> void:
-	if result_panel.visible:
+	if _battle_concluding:
 		return
+	_battle_concluding = true
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	player_sprite.play("idle")  # 失败保持常态
