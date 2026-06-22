@@ -1096,31 +1096,49 @@ func _rest_make_panel(w: int, h: int) -> Panel:
 	return inner
 
 
+## 选择卡片的 StyleBox（半透明填充 + 圆角 + 可选发光）
+func _rest_choice_card_style(c: Color, glow: float) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(c.r, c.g, c.b, 0.22)
+	s.border_color = Color(c.r, c.g, c.b, 0.85)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(14)
+	s.set_content_margin_all(12)
+	if glow > 0:
+		s.shadow_color = Color(c.r, c.g, c.b, glow)
+		s.shadow_size = 18
+		s.shadow_offset = Vector2(0, 0)
+	return s
+
+
+## 牌组条目的 StyleBox（hover 状态用 accent 发光）
+func _rest_deck_item_style(accent: Color, hover: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.10, 0.13, 0.15, 0.75) if not hover else Color(0.16, 0.20, 0.18, 0.9)
+	s.border_color = accent if hover else Color(accent.r, accent.g, accent.b, 0.55)
+	s.set_border_width_all(2 if hover else 1)
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(10)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	if hover:
+		s.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
+		s.shadow_size = 12
+	return s
+
+
 ## 构造一张大选择卡片（icon + 标题 + 描述 + hover 发光）
 func _rest_make_choice_card(icon: String, title: String, desc: String, base_color: Color, hover_color: Color) -> Button:
 	var btn = Button.new()
 	btn.custom_minimum_size = Vector2(230, 180)
 	btn.size = Vector2(230, 180)
 	btn.flat = true
-	btn.mouse_default_cursor_shape(Control.CURSOR_POINTING_HAND)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
-	# 正常/hover/按下三套样式
-	var mk_style := func(c: Color, glow: float) -> StyleBoxFlat:
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(c.r, c.g, c.b, 0.22)
-		s.border_color = Color(c.r, c.g, c.b, 0.85)
-		s.set_border_width_all(2)
-		s.set_corner_radius_all(14)
-		s.set_content_margin_all(12)
-		if glow > 0:
-			s.shadow_color = Color(c.r, c.g, c.b, glow)
-			s.shadow_size = 18
-			s.shadow_offset = Vector2(0, 0)
-		return s
-	btn.add_theme_stylebox_override("normal", mk_style(base_color, 0))
-	btn.add_theme_stylebox_override("hover", mk_style(hover_color, 0.55))
-	btn.add_theme_stylebox_override("pressed", mk_style(hover_color, 0.8))
-	btn.add_theme_stylebox_override("focus", mk_style(base_color, 0))
+	btn.add_theme_stylebox_override("normal", _rest_choice_card_style(base_color, 0))
+	btn.add_theme_stylebox_override("hover", _rest_choice_card_style(hover_color, 0.55))
+	btn.add_theme_stylebox_override("pressed", _rest_choice_card_style(hover_color, 0.8))
+	btn.add_theme_stylebox_override("focus", _rest_choice_card_style(base_color, 0))
 
 	# 内容容器：竖排 icon / 标题 / 描述
 	var vbox := VBoxContainer.new()
@@ -1386,7 +1404,7 @@ func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
 	var btn := Button.new()
 	btn.custom_minimum_size = Vector2(0, 58)
 	btn.flat = true
-	btn.mouse_default_cursor_shape(Control.CURSOR_POINTING_HAND)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	# 卡牌类型配色
 	var type_str := str(card.get("type", "ATTACK"))
@@ -1398,23 +1416,10 @@ func _rest_make_deck_card_button(deck_index: int, card: Dictionary) -> Button:
 		"ASSAULT": accent = Color(0.82, 0.56, 0.28, 1)
 		_:         accent = Color(0.62, 0.50, 0.22, 1)
 
-	var mk := func(hover: bool) -> StyleBoxFlat:
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.10, 0.13, 0.15, 0.75) if not hover else Color(0.16, 0.20, 0.18, 0.9)
-		s.border_color = accent if hover else Color(accent.r, accent.g, accent.b, 0.55)
-		s.set_border_width_all(2 if hover else 1)
-		s.set_corner_radius_all(10)
-		s.set_content_margin_all(10)
-		s.content_margin_left = 14
-		s.content_margin_right = 14
-		if hover:
-			s.shadow_color = Color(accent.r, accent.g, accent.b, 0.35)
-			s.shadow_size = 12
-		return s
-	btn.add_theme_stylebox_override("normal", mk(false))
-	btn.add_theme_stylebox_override("hover", mk(true))
-	btn.add_theme_stylebox_override("pressed", mk(true))
-	btn.add_theme_stylebox_override("focus", mk(false))
+	btn.add_theme_stylebox_override("normal", _rest_deck_item_style(accent, false))
+	btn.add_theme_stylebox_override("hover", _rest_deck_item_style(accent, true))
+	btn.add_theme_stylebox_override("pressed", _rest_deck_item_style(accent, true))
+	btn.add_theme_stylebox_override("focus", _rest_deck_item_style(accent, false))
 
 	# 横向布局容器（Button 本身不会自动排版子节点）
 	var hbox := HBoxContainer.new()
