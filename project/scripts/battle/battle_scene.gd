@@ -46,6 +46,8 @@ var _hit_textures: Dictionary = {}
 var _hit_frames_config: Dictionary = {}
 # 伤害数字纹理缓存
 var _damage_number_textures: Dictionary = {}
+# 剑气贴图（按 damage_type 索引：normal/fire/ice/lightning）
+var _slash_textures: Dictionary = {}
 
 # -- 战斗状态 --
 var battle_turn: int = 0
@@ -81,6 +83,11 @@ var intent_index: int = 0
 var enemy_stagger: int = 0
 var enemy_stagger_max: int = 5
 var enemy_is_staggered: bool = false
+
+# 主角精灵"原位"（攻击 lunge / 受击击退都用这个做基准，避免位置累积漂移）
+var _player_home_pos: Vector2 = Vector2.ZERO
+# 敌人精灵"原位"（受击击退基准，按破绽档位拉远）
+var _enemy_home_pos: Vector2 = Vector2.ZERO
 
 # 敌人数据
 var enemy_data: Dictionary = {}
@@ -357,6 +364,9 @@ func _position_dynamic_ui() -> void:
 	var ba_global_y: float = battle_area.get_global_rect().position.y
 	player_sprite.position.y = target_sprite_y - ba_global_y
 	enemy_sprite.position.y = target_sprite_y - ba_global_y
+	# 记录主角 X 基准（攻击 lunge 用，避免累积偏移）
+	_player_home_pos = player_sprite.position
+	_enemy_home_pos = enemy_sprite.position
 
 	var p_center: Vector2 = player_sprite.global_position
 	var e_center: Vector2 = enemy_sprite.global_position
@@ -690,6 +700,20 @@ func _setup_fx_layer() -> void:
 		else:
 			push_warning("[BattleScene] 无法加载特效纹理: %s" % textures[key])
 
+	# 剑气贴图（4 种元素，1024x1024，运动方向右上→左下，代码用 flip_h 翻成左→右）
+	var slash_paths: Dictionary = {
+		"normal":    "res://assets/art/effect/slash/slash_normal.png",
+		"fire":      "res://assets/art/effect/slash/slash_fire.png",
+		"ice":       "res://assets/art/effect/slash/slash_ice.png",
+		"lightning": "res://assets/art/effect/slash/slash_lightning.png",
+	}
+	for key: String in slash_paths:
+		var stex: Texture2D = load(slash_paths[key])
+		if stex:
+			_slash_textures[key] = stex
+		else:
+			push_warning("[BattleScene] 无法加载剑气纹理: %s" % slash_paths[key])
+
 	var dmg_num_textures: Dictionary = {
 		"red": "res://assets/art/effect/damage_number_red.png",
 		"gold": "res://assets/art/effect/damage_number_gold.png",
@@ -773,21 +797,43 @@ func _show_damage_flash() -> void:
 func _show_shield_effect() -> void:
 	if not _hit_textures.has("shield"):
 		return
-	var tex_rect = TextureRect.new()
-	tex_rect.texture = _hit_textures["shield"]
-	tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	tex_rect.custom_minimum_size = Vector2(100, 100)
-	tex_rect.modulate.a = 0.0
-	var sprite_pos = player_sprite.global_position
-	tex_rect.global_position = Vector2(sprite_pos.x + 40, sprite_pos.y - 20)
-	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx_layer.add_child(tex_rect)
+	if not is_instance_valid(player_sprite):
+		return
+	var sprite_pos: Vector2 = player_sprite.global_position
+	# 护盾基础尺寸（贴图 256，放大到约 192 覆盖角色躯干）
+	var base_scale: float = 0.75
 
-	var tween = create_tween()
-	tween.tween_property(tex_rect, "modulate:a", 0.8, 0.1)
-	tween.tween_interval(0.2)
-	tween.tween_property(tex_rect, "modulate:a", 0.0, 0.3)
-	tween.tween_callback(tex_rect.queue_free)
+	# 内层：护盾主体（蓝金），淡入 → 弹出 → 稳定 → 淡出
+	var shield := Sprite2D.new()
+	shield.texture = _hit_textures["shield"]
+	shield.global_position = sprite_pos
+	shield.modulate = Color(0.75, 0.92, 1.0, 0.0)
+	shield.scale = Vector2(base_scale * 0.5, base_scale * 0.5)
+	fx_layer.add_child(shield)
+	var tw := create_tween()
+	tw.tween_property(shield, "modulate:a", 0.95, 0.10).set_ease(Tween.EASE_OUT)
+	tw.tween_property(shield, "scale", Vector2(base_scale * 1.15, base_scale * 1.15), 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(shield, "scale", Vector2(base_scale, base_scale), 0.10).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.20)
+	tw.tween_property(shield, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_callback(shield.queue_free)
+
+	# 外层：光晕（更大、更淡、向外扩散）
+	var glow := Sprite2D.new()
+	glow.texture = _hit_textures["shield"]
+	glow.global_position = sprite_pos
+	glow.modulate = Color(0.55, 0.82, 1.0, 0.0)
+	glow.scale = Vector2(base_scale * 0.9, base_scale * 0.9)
+	fx_layer.add_child(glow)
+	var tw_glow := create_tween()
+	tw_glow.tween_property(glow, "modulate:a", 0.45, 0.12).set_ease(Tween.EASE_OUT)
+	tw_glow.parallel().tween_property(glow, "scale", Vector2(base_scale * 1.8, base_scale * 1.8), 0.55) \
+		.set_ease(Tween.EASE_OUT)
+	tw_glow.tween_property(glow, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN)
+	tw_glow.tween_callback(glow.queue_free)
+
+	# 短促震屏（微）+ 音效（已在调用处播 bell）
+	_screen_shake(2.0, 0.10)
 
 
 ## 显示伤害数字飘字
@@ -1813,6 +1859,11 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 		"DAMAGE":
 			if target == "ENEMY":
 				_set_player_anim("attack")
+				_player_attack_lunge()
+				# 剑气在 lunge 0.05s 后触发（lunge 顶峰附近）—— 用 tween 延迟，避免改 _execute_effect 签名
+				var delay_tw := create_tween()
+				delay_tw.tween_interval(0.05)
+				delay_tw.tween_callback(_play_slash_effect.bind(damage_type))
 				var bonus: int = _get_attack_bonus()
 				# 剑修流：攻击牌+2固定伤害
 				if GameState.variables.has("school_sword_attack_bonus"):
@@ -1873,23 +1924,14 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 						AudioManager.play_sfx("lightning")
 					_:
 						AudioManager.play_sfx("slash")
-				_show_hit_effect(damage_type)
 				_show_damage_number(actual, "enemy", damage_type, stagger_tier)
 				if actual > 0:
 					AudioManager.play_sfx("enemy_hurt")
-				# 震屏 + 顿帧：按破绽档位递增（tier 2 最强）
-				match stagger_tier:
-					2:
-						_screen_shake(9.0, 0.24)
-						_hit_stop(0.10)
-					1:
-						_screen_shake(5.0, 0.16)
-						_hit_stop(0.05)
-					_:
-						if actual >= 15:
-							_screen_shake(6.0, 0.18)
-						elif actual >= 8:
-							_screen_shake(3.0, 0.12)
+				# 命中视觉反馈延迟到剑气抵达敌人瞬间触发（~0.43s）
+				# 剑气时序：delay 0.05 + 蓄势 0.10 + 突进 0.28 ≈ 0.43s
+				var impact_tw := create_tween()
+				impact_tw.tween_interval(0.43)
+				impact_tw.tween_callback(_enemy_hit_impact.bind(damage_type, stagger_tier, actual))
 				# 命中后累积破绽值（破绽状态持续到敌人回合开始，期间不再累积）
 				_add_enemy_stagger(1)
 				# 火球术使用后永久+1伤害（下次拿到该牌伤害更高）
@@ -2298,6 +2340,78 @@ func _kill_slow_mo(duration: float) -> void:
 	Engine.time_scale = 1.0
 
 
+## 主角攻击前冲：向敌人方向 lunge 55px 再回位（参考 _player_hurt_fx 反向）
+func _player_attack_lunge() -> void:
+	if not is_instance_valid(player_sprite):
+		return
+	# 杀掉进行中的 lunge tween，避免叠加
+	if player_sprite.has_meta("lunge_tween"):
+		var old: Variant = player_sprite.get_meta("lunge_tween")
+		if old is Tween and old.is_valid():
+			(old as Tween).kill()
+		player_sprite.remove_meta("lunge_tween")
+	# 强制回到 home X，避免上次未完成的 lunge 漂移
+	player_sprite.position.x = _player_home_pos.x
+	var lunge_dist: float = 55.0  # 朝敌人方向（右）冲 55px
+	var tw := create_tween()
+	player_sprite.set_meta("lunge_tween", tw)
+	# 前 0.10s 冲过去（快速、果断）
+	tw.tween_property(player_sprite, "position:x", _player_home_pos.x + lunge_dist, 0.10) \
+		.set_ease(Tween.EASE_OUT)
+	# 后 0.24s 回到原位（缓动，自然回落）
+	tw.tween_property(player_sprite, "position:x", _player_home_pos.x, 0.24) \
+		.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+
+
+## 剑气出牌特效：从主角发出，向敌人方向突进并穿透
+## 三阶段：蓄势(0.08s) → 突进(0.10s) → 穿透消散(0.12s)，总 0.30s
+## 贴图原图方向是 右上→左下，代码用 flip_h=true 翻成 左下→右上（玩家→敌人）
+func _play_slash_effect(damage_type: String) -> void:
+	if not is_instance_valid(player_sprite) or not is_instance_valid(enemy_sprite):
+		return
+	var key: String = damage_type if _slash_textures.has(damage_type) else "normal"
+	var tex: Texture2D = _slash_textures.get(key)
+	if tex == null:
+		return
+
+	var from_pos: Vector2 = player_sprite.global_position
+	var to_pos: Vector2 = enemy_sprite.global_position
+	# 略微抬高起点到胸口/头顶，落点瞄准敌人躯干
+	from_pos.y -= 20.0
+	to_pos.y -= 10.0
+	# 穿透落点：越过敌人 40px
+	var through_pos: Vector2 = to_pos + Vector2(40.0, -8.0)
+
+	var slash := Sprite2D.new()
+	slash.texture = tex
+	slash.global_position = from_pos
+	slash.flip_h = true  # 原图方向为右→左，翻转一次变为左→右（主角→敌人方向）
+	slash.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	slash.scale = Vector2(0.35, 0.35)
+	slash.z_index = 95  # 在 fx_layer(100) 之下，但高于角色精灵
+	fx_layer.add_child(slash)
+
+	# 第一阶段：蓄势（0-0.10s）——原地出现 + 微反向回抽
+	var tw := create_tween()
+	tw.tween_property(slash, "modulate:a", 1.0, 0.06).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(slash, "scale", Vector2(0.45, 0.45), 0.10).set_ease(Tween.EASE_OUT)
+
+	# 第二阶段：突进到敌人（0.10-0.38s）——较慢平移 + scale.x 拉伸产生速度感
+	tw.tween_property(slash, "global_position", to_pos, 0.28) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(slash, "scale", Vector2(0.6, 0.45), 0.28) \
+		.set_ease(Tween.EASE_OUT)
+
+	# 第三阶段：穿透 + 消散（0.38-0.54s）——越过敌人 + 淡出 + scale 回收
+	tw.tween_property(slash, "global_position", through_pos, 0.16) \
+		.set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(slash, "scale", Vector2(0.5, 0.4), 0.16) \
+		.set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(slash, "modulate:a", 0.0, 0.16) \
+		.set_ease(Tween.EASE_IN)
+	tw.tween_callback(slash.queue_free)
+
+
 ## 主角受击反馈：红闪 + 击退 + HP条染色 + 局部震屏
 func _player_hurt_fx(damage: int) -> void:
 	if damage <= 0 or not is_instance_valid(player_sprite):
@@ -2305,15 +2419,21 @@ func _player_hurt_fx(damage: int) -> void:
 	# 红闪 modulate
 	var prev_mod: Color = player_sprite.modulate
 	player_sprite.modulate = Color(1.8, 0.45, 0.45)
-	# 击退：记录原 x，向左 22px 再回到原位
-	var prev_x: float = player_sprite.position.x
+	# 击退：基于 home 基准向左 N px（再回位），避免与 lunge 互相漂移
 	var knockback: float = 22.0 if damage >= 8 else 14.0
+	# 杀掉进行中的 lunge tween
+	if player_sprite.has_meta("lunge_tween"):
+		var old_lunge: Variant = player_sprite.get_meta("lunge_tween")
+		if old_lunge is Tween and old_lunge.is_valid():
+			(old_lunge as Tween).kill()
+		player_sprite.remove_meta("lunge_tween")
+	player_sprite.position.x = _player_home_pos.x
 	var tw := create_tween()
 	tw.tween_property(player_sprite, "modulate", prev_mod, 0.35).set_ease(Tween.EASE_OUT)
-	# 位置：用 parallel tween 做往返
+	# 位置：单独 tween 做往返
 	var tw_pos := create_tween()
-	tw_pos.tween_property(player_sprite, "position:x", prev_x - knockback, 0.07).set_ease(Tween.EASE_OUT)
-	tw_pos.tween_property(player_sprite, "position:x", prev_x, 0.20).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw_pos.tween_property(player_sprite, "position:x", _player_home_pos.x - knockback, 0.07).set_ease(Tween.EASE_OUT)
+	tw_pos.tween_property(player_sprite, "position:x", _player_home_pos.x, 0.20).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 	# HP 条闪红
 	if is_instance_valid(player_hp_bar):
 		var hp_prev: Color = player_hp_bar.modulate
@@ -2326,6 +2446,61 @@ func _player_hurt_fx(damage: int) -> void:
 		_hit_stop(0.06)
 	elif damage >= 5:
 		_screen_shake(3.5, 0.14)
+
+
+## 敌人受击反馈：红闪 + 按 stagger_tier 拉伸击退 + 回位
+## tier 0（普通命中）：退 14px；tier 1（半破×1.5）：退 24px；tier 2（满破×2）：退 38px
+func _enemy_hurt_fx(stagger_tier: int) -> void:
+	if not is_instance_valid(enemy_sprite):
+		return
+	# 红闪 modulate（tier 越高越红）
+	var red_intensity: float = 0.5 + float(stagger_tier) * 0.35  # 0.5 / 0.85 / 1.2
+	var prev_mod: Color = enemy_sprite.modulate
+	enemy_sprite.modulate = Color(1.0 + red_intensity * 0.6, 0.45 - red_intensity * 0.1, 0.45 - red_intensity * 0.1)
+	# 击退距离：按破绽档位递增（玩家在左、敌人在右，击退 = 向右移动）
+	var knockback: float = 14.0
+	match stagger_tier:
+		1: knockback = 24.0
+		2: knockback = 38.0
+		_: knockback = 14.0
+	# 杀掉进行中的 enemy knockback tween
+	if enemy_sprite.has_meta("knockback_tween"):
+		var old: Variant = enemy_sprite.get_meta("knockback_tween")
+		if old is Tween and old.is_valid():
+			(old as Tween).kill()
+		enemy_sprite.remove_meta("knockback_tween")
+	enemy_sprite.position.x = _enemy_home_pos.x
+	# 红闪 tween
+	var tw_mod := create_tween()
+	tw_mod.tween_property(enemy_sprite, "modulate", prev_mod, 0.35).set_ease(Tween.EASE_OUT)
+	# 击退往返 tween
+	var tw_pos := create_tween()
+	enemy_sprite.set_meta("knockback_tween", tw_pos)
+	tw_pos.tween_property(enemy_sprite, "position:x", _enemy_home_pos.x + knockback, 0.08) \
+		.set_ease(Tween.EASE_OUT)
+	tw_pos.tween_property(enemy_sprite, "position:x", _enemy_home_pos.x, 0.24) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+
+
+## 剑气命中敌人瞬间的综合视觉反馈（延迟触发）：hit effect + 红闪击退 + 震屏顿帧
+func _enemy_hit_impact(damage_type: String, stagger_tier: int, damage: int) -> void:
+	if not is_instance_valid(enemy_sprite):
+		return
+	_show_hit_effect(damage_type)
+	_enemy_hurt_fx(stagger_tier)
+	# 震屏 + 顿帧：按破绽档位递增（tier 2 最强）
+	match stagger_tier:
+		2:
+			_screen_shake(9.0, 0.24)
+			_hit_stop(0.10)
+		1:
+			_screen_shake(5.0, 0.16)
+			_hit_stop(0.05)
+		_:
+			if damage >= 15:
+				_screen_shake(6.0, 0.18)
+			elif damage >= 8:
+				_screen_shake(3.0, 0.12)
 
 
 ## 破绽条上方 +N 飘字（金色）

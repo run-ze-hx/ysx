@@ -122,8 +122,8 @@ flip_h = true
 
 [node name="EnemySection" type="Control" parent="BattleArea" unique_id=562860612]
 layout_mode = 1
-anchor_left = 0.52
-anchor_right = 0.85
+anchor_left = 0.62
+anchor_right = 0.92
 anchor_bottom = 1.0
 
 [node name="EnemySprite" type="AnimatedSprite2D" parent="BattleArea/EnemySection" unique_id=232471951]
@@ -181,9 +181,9 @@ text = "弃牌堆: 0"
 [node name="HandContainer" type="Control" parent="CardArea" unique_id=489625169]
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.05
+anchor_left = 0.10
 anchor_top = 1.0
-anchor_right = 0.95
+anchor_right = 0.90
 anchor_bottom = 1.0
 offset_top = -290.0
 offset_bottom = -70.0
