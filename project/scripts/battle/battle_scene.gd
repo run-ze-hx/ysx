@@ -250,7 +250,9 @@ func _create_dynamic_ui() -> void:
 	stagger_bar.name = "EnemyStaggerBar"
 	stagger_bar.max_value = 5
 	stagger_bar.value = 0
-	stagger_bar.custom_minimum_size = Vector2(220, 18)
+	# 关键：禁用 ProgressBar 自带的百分比文字（"X%"），否则会与下面的自定义 Label 居中重叠
+	stagger_bar.show_percentage = false
+	stagger_bar.custom_minimum_size = Vector2(220, 22)
 	var sb_style = StyleBoxFlat.new()
 	sb_style.bg_color = Color(0.10, 0.08, 0.06, 0.9)
 	sb_style.set_corner_radius_all(5)
@@ -269,7 +271,7 @@ func _create_dynamic_ui() -> void:
 	# 破绽条上叠一个Label用于显示文字
 	var stagger_label := Label.new()
 	stagger_label.name = "StaggerLabel"
-	stagger_label.add_theme_font_size_override("font_size", 13)
+	stagger_label.add_theme_font_size_override("font_size", 14)
 	stagger_label.add_theme_color_override("font_color", Color(1, 0.95, 0.7))
 	stagger_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	stagger_label.add_theme_constant_override("outline_size", 3)
@@ -439,7 +441,7 @@ func _position_dynamic_ui() -> void:
 			enemy_hp_bar.global_position.x,
 			enemy_hp_bar.global_position.y + hp_bar_h + 6
 		)
-		stagger_bar.size = Vector2(p_bar_w, 18)
+		stagger_bar.size = Vector2(p_bar_w, 22)
 
 	# 卡牌基准由弧形排列动态计算（每张牌都有自己的rest_pos/rest_rot meta）
 
