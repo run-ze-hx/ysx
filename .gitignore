@@ -12,5 +12,8 @@ skills-lock.json
 # Build artifacts
 *.zip
 
+# Markdown docs (kept local only, not tracked)
+*.md
+
 # Godot editor cache
 project/.godot/

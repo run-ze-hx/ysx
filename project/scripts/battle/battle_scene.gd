@@ -11,7 +11,7 @@ extends Control
 @onready var discard_pile_label: Label = $CardArea/DiscardPileLabel
 @onready var background_rect: TextureRect = $Background
 @onready var enemy_sprite: AnimatedSprite2D = $BattleArea/EnemySection/EnemySprite
-@onready var hand_container: HBoxContainer = $CardArea/HandContainer
+@onready var hand_container: Control = $CardArea/HandContainer
 @onready var end_turn_btn: Button = $CardArea/EndTurnButton
 @onready var battle_log: RichTextLabel = $CardArea/BattleLog
 @onready var result_panel: Panel = $ResultPanel
@@ -31,6 +31,11 @@ var enemy_hp_bar: ProgressBar
 var enemy_hp_text: Label
 var enemy_name_label: Label
 var enemy_status_icons: HBoxContainer
+# 敌人意图指示器（精灵头顶悬浮）：图标 + 数值 + 附带状态
+var enemy_intent_panel: Panel
+var enemy_intent_icon: TextureRect
+var enemy_intent_amount: Label
+var enemy_intent_effects: HBoxContainer
 
 # -- 特效层 --
 var fx_layer: Control = null
@@ -89,8 +94,23 @@ var current_battle_node_type: String = ""
 var card_ui_nodes: Array[Control] = []
 
 # -- 卡牌悬停：固定常量，避免反复累积升高bug --
-const CARD_HOVER_UP_PX: float = 20.0   # 悬停时上浮20px
-var card_rest_y: float = 0.0           # 所有卡牌的共同基准Y（SIZE_SHRINK_CENTER下一致）
+const CARD_HOVER_UP_PX: float = 48.0   # 悬停时上浮48px（杀戮尖塔感）
+const CARD_HAND_OVERLAP: float = 0.62  # 卡牌间间距占卡宽的比例（<1 表示重叠）
+
+# -- 卡牌拖拽出牌（杀戮尖塔风格） --
+const CARD_DRAG_THRESHOLD: float = 14.0  # 鼠标移动超过该距离才进入拖拽态
+const CARD_ARC_MAX_ROT: float = 10.0      # 手牌弧形旋转最大角度（度）
+const CARD_ARC_MAX_DROP: float = 26.0     # 边缘卡牌下沉像素（弧形深度）
+const CARD_PLAY_ANIM_TIME: float = 0.22   # 出牌飞行动画时长（秒）
+var _dragging_card: Control = null        # 正在拖拽的卡牌根节点
+var _dragging_card_id: String = ""        # 拖拽卡牌的ID
+var _drag_mouse_offset: Vector2 = Vector2.ZERO  # 拖拽起始时鼠标→卡牌的偏移
+var _drag_started: bool = false           # 已进入真正的拖拽态（跨过阈值）
+var _drag_start_global: Vector2 = Vector2.ZERO  # 拖拽起始鼠标全局坐标
+var _drag_home_pos: Vector2 = Vector2.ZERO  # 卡牌拖拽前的手牌位置（用于回弹）
+var _drag_home_rot: float = 0.0            # 卡牌拖拽前的旋转
+var _targeting_line: Control = null        # 瞄准线节点
+var _hovered_card: Control = null          # 当前悬停的卡牌（避免弧形动画与悬停动画打架）
 
 # -- 凝神：下回合额外真元+额外抽牌（临时存储，回合开始时发放） --
 var pending_next_turn_mana: int = 0
@@ -124,18 +144,27 @@ const TYPE_COLORS: Dictionary = {
 }
 
 # -- 状态图标配置 --
-const STATUS_ICON_SIZE: float = 22.0
+const STATUS_ICON_SIZE: float = 32.0
 const STATUS_ICON_CONFIG: Dictionary = {
-	"strength":      {"color": Color(1.0, 0.85, 0.3),  "text": "力", "path": ""},
-	"burn":          {"color": Color(1.0, 0.5, 0.1),   "text": "燃", "path": ""},
-	"zhuoshao":      {"color": Color(1.0, 0.4, 0.05),  "text": "灼", "path": "res://assets/art/effect/sprite_fire.png"},
-	"poison":        {"color": Color(0.6, 0.2, 0.8),   "text": "毒", "path": ""},
-	"neishang":      {"color": Color(0.7, 0.3, 0.5),   "text": "伤", "path": ""},
-	"bingdong":      {"color": Color(0.3, 0.7, 1.0),   "text": "冰", "path": "res://assets/art/effect/sprite_ice.png"},
-	"chudian":       {"color": Color(0.9, 0.9, 0.3),   "text": "电", "path": "res://assets/art/effect/sprite_lightning.png"},
-	"thorns":        {"color": Color(0.8, 0.3, 0.5),   "text": "刺", "path": ""},
-	"vulnerable":    {"color": Color(1.0, 0.45, 0.3),  "text": "破", "path": ""},
-	"weak":          {"color": Color(0.55, 0.55, 0.55),"text": "弱", "path": ""},
+	"strength":      {"color": Color(1.0, 0.85, 0.3),  "text": "力", "path": "res://assets/art/ui/status/status_strength.png"},
+	"burn":          {"color": Color(1.0, 0.5, 0.1),   "text": "燃", "path": "res://assets/art/ui/status/status_burn.png"},
+	"zhuoshao":      {"color": Color(1.0, 0.4, 0.05),  "text": "灼", "path": "res://assets/art/ui/status/status_zhuoshao.png"},
+	"poison":        {"color": Color(0.6, 0.2, 0.8),   "text": "毒", "path": "res://assets/art/ui/status/status_poison.png"},
+	"neishang":      {"color": Color(0.7, 0.3, 0.5),   "text": "伤", "path": "res://assets/art/ui/status/status_neishang.png"},
+	"bingdong":      {"color": Color(0.3, 0.7, 1.0),   "text": "冰", "path": "res://assets/art/ui/status/status_bingdong.png"},
+	"chudian":       {"color": Color(0.9, 0.9, 0.3),   "text": "电", "path": "res://assets/art/ui/status/status_chudian.png"},
+	"thorns":        {"color": Color(0.8, 0.3, 0.5),   "text": "刺", "path": "res://assets/art/ui/status/status_thorns.png"},
+	"vulnerable":    {"color": Color(1.0, 0.45, 0.3),  "text": "破", "path": "res://assets/art/ui/status/status_vulnerable.png"},
+	"weak":          {"color": Color(0.55, 0.55, 0.55),"text": "弱", "path": "res://assets/art/ui/status/status_weak.png"},
+}
+
+# -- 敌人意图图标配置（kind → 字符+颜色+中文标签+纹理路径）--
+const INTENT_ICON_CONFIG: Dictionary = {
+	"ATTACK":  {"char": "攻", "color": Color(1.0, 0.38, 0.32), "label": "攻击", "path": "res://assets/art/ui/intent/intent_attack.png"},
+	"DEFEND":  {"char": "防", "color": Color(0.42, 0.75, 1.0), "label": "防御", "path": "res://assets/art/ui/intent/intent_defend.png"},
+	"BUFF":    {"char": "强", "color": Color(1.0, 0.85, 0.32), "label": "强化", "path": "res://assets/art/ui/intent/intent_buff.png"},
+	"CAST":    {"char": "法", "color": Color(0.85, 0.55, 1.0), "label": "施法", "path": "res://assets/art/ui/intent/intent_cast.png"},
+	"UNKNOWN": {"char": "?", "color": Color(0.78, 0.78, 0.78), "label": "诡变", "path": "res://assets/art/ui/intent/intent_unknown.png"},
 }
 
 
@@ -250,101 +279,174 @@ func _create_dynamic_ui() -> void:
 	stagger_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stagger_bar.add_child(stagger_label)
 
+	# === 敌人意图指示器（精灵头顶悬浮）===
+	enemy_intent_panel = Panel.new()
+	enemy_intent_panel.name = "EnemyIntentPanel"
+	enemy_intent_panel.custom_minimum_size = Vector2(170, 46)
+	var intent_style := StyleBoxFlat.new()
+	intent_style.bg_color = Color(0.10, 0.07, 0.16, 0.94)
+	intent_style.set_corner_radius_all(10)
+	intent_style.set_border_width_all(2)
+	intent_style.border_color = Color(0.78, 0.66, 0.43, 0.95)
+	intent_style.set_content_margin_all(5)
+	intent_style.shadow_color = Color(0, 0, 0, 0.6)
+	intent_style.shadow_size = 6
+	enemy_intent_panel.add_theme_stylebox_override("panel", intent_style)
+	enemy_intent_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var intent_hbox := HBoxContainer.new()
+	intent_hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	intent_hbox.add_theme_constant_override("separation", 6)
+	intent_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	intent_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_intent_icon = TextureRect.new()
+	enemy_intent_icon.name = "IntentIcon"
+	enemy_intent_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	enemy_intent_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	enemy_intent_icon.custom_minimum_size = Vector2(34, 34)
+	enemy_intent_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_intent_amount = Label.new()
+	enemy_intent_amount.name = "IntentAmount"
+	enemy_intent_amount.add_theme_font_size_override("font_size", 22)
+	enemy_intent_amount.add_theme_color_override("font_color", Color.WHITE)
+	enemy_intent_amount.add_theme_color_override("font_outline_color", Color.BLACK)
+	enemy_intent_amount.add_theme_constant_override("outline_size", 3)
+	enemy_intent_amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_intent_effects = HBoxContainer.new()
+	enemy_intent_effects.name = "IntentEffects"
+	enemy_intent_effects.add_theme_constant_override("separation", 3)
+	enemy_intent_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intent_hbox.add_child(enemy_intent_icon)
+	intent_hbox.add_child(enemy_intent_amount)
+	intent_hbox.add_child(enemy_intent_effects)
+	enemy_intent_panel.add_child(intent_hbox)
+	enemy_intent_panel.visible = false
+	battle_area.add_child(enemy_intent_panel)
+
 	# 初始定位（延迟一帧等布局稳定）
 	call_deferred("_position_dynamic_ui")
 
 
-## 根据角色精灵位置动态定位HP条+状态栏+精灵位置（贴图中心正下方）
-## 精灵放在屏幕2/3高度处，HP条在精灵贴图中心下方
+## 计算角色精灵实际可见高度（含 scale）
+func _get_sprite_visible_height(sprite: AnimatedSprite2D) -> float:
+	var default_h: float = 256.0
+	if not is_instance_valid(sprite) or sprite.sprite_frames == null:
+		return default_h
+	var anim_name: String = sprite.animation
+	if not sprite.sprite_frames.has_animation(anim_name):
+		anim_name = "idle"
+	if not sprite.sprite_frames.has_animation(anim_name):
+		return default_h
+	if sprite.sprite_frames.get_frame_count(anim_name) <= 0:
+		return default_h
+	var tex: Texture2D = sprite.sprite_frames.get_frame_texture(anim_name, 0)
+	if tex == null:
+		return default_h
+	return float(tex.get_height()) * sprite.scale.y
+
+
+## 根据角色精灵实际尺寸动态定位：意图/状态在精灵顶部上方，名字/HP/破绽在精灵底部下方
 func _position_dynamic_ui() -> void:
 	if not player_hp_bar or not enemy_hp_bar:
 		return
 
 	# === 精灵定位：放在屏幕高度的2/3处再往上80px ===
 	var screen_h: float = get_viewport_rect().size.y
-	var target_sprite_y: float = screen_h * 2.0 / 3.0 - 80.0  # 2/3屏幕高度往上80px
-	# PlayerSprite和EnemySprite的position是相对其section的
-	# section.global_position.y = battle_area.global_position.y（section从BattleArea顶部开始）
+	var target_sprite_y: float = screen_h * 2.0 / 3.0 - 80.0
 	var ba_global_y: float = battle_area.get_global_rect().position.y
 	player_sprite.position.y = target_sprite_y - ba_global_y
 	enemy_sprite.position.y = target_sprite_y - ba_global_y
 
-	# 使用精灵的全局位置（AnimatedSprite2D的position就是纹理中心点）
 	var p_center: Vector2 = player_sprite.global_position
 	var e_center: Vector2 = enemy_sprite.global_position
 
+	# 用精灵实际可见高度推算 top / bottom（精灵 position 即纹理中心）
+	var p_sprite_h: float = _get_sprite_visible_height(player_sprite)
+	var e_sprite_h: float = _get_sprite_visible_height(enemy_sprite)
+	var p_top: float = p_center.y - p_sprite_h * 0.5
+	var p_bottom: float = p_center.y + p_sprite_h * 0.5
+	var e_top: float = e_center.y - e_sprite_h * 0.5
+	var e_bottom: float = e_center.y + e_sprite_h * 0.5
+
 	var hp_bar_h: float = 16.0
-	var hp_offset_y: float = 120.0  # HP条在精灵贴图中心下方120px
 	var p_bar_w: float = 140.0
 
-	# ===== 血条放在角色贴图中心正下方 =====
-
-	# 主角HP条（中心对齐到主角精灵中心X，放在贴图中心下方）
+	# ===== 主角（无意图）：状态 → HP → 文字（自下而上堆叠在精灵底部下方）=====
+	# 主角状态图标栏：精灵底部下方 4px
+	player_status_icons.global_position = Vector2(
+		p_center.x - 70,
+		p_bottom + 4
+	)
+	# 主角HP条：状态图标栏下方
 	player_hp_bar.global_position = Vector2(
 		p_center.x - p_bar_w * 0.5,
-		p_center.y + hp_offset_y
+		p_bottom + 4 + STATUS_ICON_SIZE + 4
 	)
 	player_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
-
-	# 主角HP文字（紧挨HP条右侧）
+	# 主角HP文字
 	player_hp_text.global_position = Vector2(
 		player_hp_bar.global_position.x + p_bar_w + 4,
 		player_hp_bar.global_position.y - 1
 	)
 	player_hp_text.size = Vector2(60, hp_bar_h + 4)
 
-	# 主角状态图标栏（HP条下方再偏移5px）
-	player_status_icons.global_position = Vector2(
-		p_center.x - 50,
-		player_hp_bar.global_position.y + hp_bar_h + 5
-	)
+	# ===== 敌人：意图（顶部上方）→ 状态（意图下方）→ 精灵 → 名字 → HP → 破绽 =====
+	# 敌人意图面板：精灵顶部上方 14px
+	if enemy_intent_panel:
+		var panel_w: float = enemy_intent_panel.size.x if enemy_intent_panel.size.x > 0 else 170.0
+		var panel_h: float = enemy_intent_panel.size.y if enemy_intent_panel.size.y > 0 else 46.0
+		enemy_intent_panel.global_position = Vector2(
+			e_center.x - panel_w * 0.5,
+			e_top - panel_h - 14
+		)
 
-	# 敌人HP条（中心对齐到敌人精灵中心X，放在贴图中心下方）
+	# 敌人状态图标栏：意图面板下方 6px（精灵顶部上方一点）
+	if enemy_intent_panel:
+		enemy_status_icons.global_position = Vector2(
+			e_center.x - 70,
+			enemy_intent_panel.global_position.y + enemy_intent_panel.size.y + 6
+		)
+	else:
+		enemy_status_icons.global_position = Vector2(
+			e_center.x - 70,
+			e_top - STATUS_ICON_SIZE - 8
+		)
+
+	# 敌人名称：精灵底部下方 4px
+	enemy_name_label.global_position = Vector2(
+		e_center.x - 60,
+		e_bottom + 4
+	)
+	enemy_name_label.size = Vector2(120, 18)
+
+	# 敌人HP条：名称下方
 	enemy_hp_bar.global_position = Vector2(
 		e_center.x - p_bar_w * 0.5,
-		e_center.y + hp_offset_y
+		e_bottom + 24
 	)
 	enemy_hp_bar.size = Vector2(p_bar_w, hp_bar_h)
 
-	# 敌人HP文字（紧挨HP条右侧）
+	# 敌人HP文字
 	enemy_hp_text.global_position = Vector2(
 		enemy_hp_bar.global_position.x + p_bar_w + 4,
 		enemy_hp_bar.global_position.y - 1
 	)
 	enemy_hp_text.size = Vector2(60, hp_bar_h + 4)
 
-	# 敌人名称（HP条上方20px）
-	enemy_name_label.global_position = Vector2(
-		enemy_hp_bar.global_position.x,
-		enemy_hp_bar.global_position.y - 20
-	)
-	enemy_name_label.size = Vector2(120, 18)
-
-	# 敌人状态图标栏（HP条下方再偏移5px）
-	enemy_status_icons.global_position = Vector2(
-		e_center.x - 50,
-		enemy_hp_bar.global_position.y + hp_bar_h + 5
-	)
-
-	# 敌人破绽条（HP条下方24px，状态图标栏下方；加宽加高）
+	# 敌人破绽条：HP 条下方 6px
 	var stagger_bar := battle_area.get_node_or_null("EnemyStaggerBar")
 	if stagger_bar != null:
 		stagger_bar.global_position = Vector2(
 			enemy_hp_bar.global_position.x,
-			enemy_hp_bar.global_position.y + hp_bar_h + 24
+			enemy_hp_bar.global_position.y + hp_bar_h + 6
 		)
 		stagger_bar.size = Vector2(p_bar_w, 18)
 
-	# === 卡牌基准Y：容器高度=CARD_H，卡片填满容器，rest_y=0 ===
-	card_rest_y = 0.0
+	# 卡牌基准由弧形排列动态计算（每张牌都有自己的rest_pos/rest_rot meta）
 
 
 func _ready() -> void:
 	_connect_signals()
 	result_panel.visible = false
-
-	# 卡牌叠放效果：负间距让卡牌重叠，可见部分为卡牌宽度的3/5
-	hand_container.add_theme_constant_override("separation", -int(CARD_W * 2.0 / 5.0))
 
 	# 动态创建HP条+状态图标栏（在BattleArea层，不跟随角色锚点）
 	_create_dynamic_ui()
@@ -993,6 +1095,8 @@ func _start_player_turn() -> void:
 	_refresh_spirit_skill_button()
 
 	_update_ui()
+	call_deferred("_refresh_card_playability")
+	call_deferred("_apply_hand_arc_layout")
 	_log("[color=cyan]--- 回合 %d (玩家) ---[/color]" % battle_turn)
 	EventBus.player_turn_started.emit()
 
@@ -1051,9 +1155,10 @@ func _add_card_to_ui(card_id: String) -> void:
 	# 卡牌根节点（clip_contents裁切溢出图片，实现cover效果）
 	var card_root = Control.new()
 	card_root.custom_minimum_size = Vector2(CARD_W, CARD_H)
+	card_root.size = Vector2(CARD_W, CARD_H)
 	card_root.clip_contents = true
 	card_root.z_index = card_ui_nodes.size()
-	card_root.size_flags_vertical = Control.SIZE_FILL
+	card_root.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	# 3D立体阴影（偏移右下，营造叠放深度）
 	var card_shadow = Panel.new()
@@ -1161,9 +1266,15 @@ func _add_card_to_ui(card_id: String) -> void:
 		card_data.get("description", "")
 	]
 
-	click_btn.pressed.connect(_on_card_played.bind(card_id, card_root))
+	click_btn.gui_input.connect(_on_card_gui_input.bind(card_id, card_root))
 	click_btn.mouse_entered.connect(_on_card_hover_enter.bind(card_root))
 	click_btn.mouse_exited.connect(_on_card_hover_exit.bind(card_root))
+
+	# 存储卡牌元数据（用于拖拽/出牌判断/可用性刷新）
+	card_root.set_meta("card_id", card_id)
+	card_root.set_meta("card_cost", _get_card_cost(card_data))
+	card_root.set_meta("card_type", card_data.get("type", "ATTACK"))
+	card_root.set_meta("is_playable", true)
 
 	# 子节点添加顺序：阴影→底板→插画→边框→信息→按钮
 	card_root.add_child(card_shadow)
@@ -1176,6 +1287,9 @@ func _add_card_to_ui(card_id: String) -> void:
 
 	hand_container.add_child(card_root)
 	card_ui_nodes.append(card_root)
+	# 应用弧形排列+可用性（延迟调用以等HBoxContainer完成布局排序）
+	call_deferred("_apply_hand_arc_layout")
+	call_deferred("_refresh_card_playability")
 
 
 ## -- 卡牌悬停动画（斗地主风格：固定上浮30px+放大+置顶，绝不累积升高） --
@@ -1184,28 +1298,406 @@ func _add_card_to_ui(card_id: String) -> void:
 func _on_card_hover_enter(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	# 固定目标Y = 基准Y - 上浮量，绝不用card.position.y做偏移（避免累积bug）
-	var hover_y: float = card_rest_y - CARD_HOVER_UP_PX
-	# 悬停时z_index拉到最高，盖住所有其他卡牌
+	# 拖拽中的卡牌：完全不响应悬停（否则 Button 的 mouse_entered 会反复触发 tween 拉扯）
+	if _dragging_card == card:
+		return
+	if _dragging_card != null and _dragging_card != card:
+		return
+	# 清理上一个悬停（避免两张同时浮起）
+	if _hovered_card != null and _hovered_card != card and is_instance_valid(_hovered_card):
+		_restore_card_to_rest(_hovered_card)
+	_hovered_card = card
 	card.z_index = 100
+	var rest_pos: Vector2 = card.get_meta("rest_pos", card.position)
+	var hover_pos: Vector2 = Vector2(rest_pos.x, rest_pos.y - CARD_HOVER_UP_PX)
+	var playable: bool = bool(card.get_meta("is_playable", true))
+	_kill_card_tween(card)
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.08, 1.08), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", hover_y, 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+	card.set_meta("card_tween", tween)
+	tween.tween_property(card, "position", hover_pos, 0.14).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "rotation", 0.0, 0.14).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.12, 1.12), 0.14).set_ease(Tween.EASE_OUT)
+	if playable:
+		tween.tween_property(card, "modulate", Color(1.18, 1.18, 1.18, 1.0), 0.14).set_ease(Tween.EASE_OUT)
 
 
 func _on_card_hover_exit(card: Control) -> void:
 	if not is_instance_valid(card):
 		return
-	# 固定还原Y = 基准Y（SIZE_SHRINK_CENTER下所有卡牌Y一致）
-	var rest_y: float = card_rest_y
-	# 还原z_index到原来的叠放顺序位置
+	if _dragging_card == card:
+		return
+	if _hovered_card == card:
+		_hovered_card = null
+	_restore_card_to_rest(card)
+
+
+## 把指定卡牌平滑还原到弧形基准（rest_pos/rest_rot）
+func _restore_card_to_rest(card: Control) -> void:
+	if not is_instance_valid(card):
+		return
 	var idx = card_ui_nodes.find(card)
 	card.z_index = idx if idx >= 0 else 0
+	var rest_pos: Variant = card.get_meta("rest_pos", card.position)
+	var rest_rot: Variant = card.get_meta("rest_rot", 0.0)
+	_kill_card_tween(card)
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "position:y", rest_y, 0.12).set_ease(Tween.EASE_OUT)
-	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12).set_ease(Tween.EASE_OUT)
+	card.set_meta("card_tween", tween)
+	tween.tween_property(card, "position", rest_pos, 0.16).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "rotation", rest_rot, 0.16).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.16).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.16).set_ease(Tween.EASE_OUT)
+
+
+func _kill_card_tween(card: Control) -> void:
+	if card.has_meta("card_tween"):
+		var old: Variant = card.get_meta("card_tween")
+		if old is Tween and old.is_valid():
+			(old as Tween).kill()
+		card.remove_meta("card_tween")
+
+
+## -- 拖拽出牌系统（杀戮尖塔风格） --
+
+func _on_card_gui_input(event: InputEvent, card_id: String, card: Control) -> void:
+	if not is_player_turn:
+		return
+	if not is_instance_valid(card):
+		return
+	if not bool(card.get_meta("is_playable", true)):
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		# 鼠标按下：登记可能的拖拽，后续在 _input 中跟踪
+		_dragging_card = card
+		_dragging_card_id = card_id
+		_drag_started = false
+		_drag_start_global = get_global_mouse_position()
+		_drag_home_pos = card.position
+		_drag_home_rot = card.rotation
+		_drag_mouse_offset = card.global_position - _drag_start_global
+
+
+## 场景级输入：拖拽过程用 _input 跟踪，避免 Button 在鼠标离开后停止接收 motion
+func _input(event: InputEvent) -> void:
+	if _dragging_card == null or not is_instance_valid(_dragging_card):
+		_dragging_card = null
+		_drag_started = false
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		var card: Control = _dragging_card
+		var card_id: String = _dragging_card_id
+		if _drag_started:
+			if _is_mouse_over_valid_drop(card):
+				_commit_card_play(card_id, card)
+			else:
+				_return_card_to_hand(card)
+		else:
+			# 未跨阈值视为点击：检查目标是否允许（玩家区优先以更宽容）
+			_commit_card_play(card_id, card)
+		_dragging_card = null
+		_drag_started = false
+		_hide_targeting_line()
+	elif event is InputEventMouseMotion:
+		var mouse_global: Vector2 = get_global_mouse_position()
+		if not _drag_started:
+			var moved: float = (mouse_global - _drag_start_global).length()
+			if moved > CARD_DRAG_THRESHOLD:
+				_drag_started = true
+				_kill_card_tween(_dragging_card)
+				# 清掉悬停态：拖拽中不再视为悬停，防止 hover_enter 复触发 tween
+				_hovered_card = null
+				_dragging_card.z_index = 1000
+				_dragging_card.rotation = 0.0
+				var enter_tween = create_tween().set_parallel(true)
+				enter_tween.tween_property(_dragging_card, "scale", Vector2(1.18, 1.18), 0.08).set_ease(Tween.EASE_OUT)
+				_show_targeting_line()
+		if _drag_started:
+			_dragging_card.global_position = mouse_global + _drag_mouse_offset
+			_update_targeting_line()
+
+
+## 判定卡牌的目标类型：enemy 或 player
+func _get_card_target_kind(card_data: Dictionary) -> String:
+	var t: String = str(card_data.get("type", "ATTACK"))
+	match t:
+		"ATTACK", "ASSAULT":
+			return "enemy"
+		"DEFEND", "SPELL":
+			return "player"
+		"DERIVED":
+			# 衍生卡按效果判定：含 DAMAGE 或对敌 debuff → enemy，否则 player
+			var effects = card_data.get("effects", [])
+			for eff in effects:
+				var k: String = str(eff.get("kind", ""))
+				if k == "DAMAGE" or k == "STATUS_ENEMY":
+					return "enemy"
+			return "player"
+		_:
+			return "enemy"
+
+
+## AnimatedSprite2D 全局矩形（Node2D 没有 get_global_rect，手动计算）
+func _get_sprite_global_rect(sprite: AnimatedSprite2D) -> Rect2:
+	if not is_instance_valid(sprite):
+		return Rect2(Vector2.ZERO, Vector2.ZERO)
+	var center: Vector2 = sprite.global_position
+	var size: Vector2 = Vector2(200.0, 256.0)  # 兜底尺寸
+	if sprite.sprite_frames != null:
+		var anim_name: String = sprite.animation
+		if not sprite.sprite_frames.has_animation(anim_name):
+			anim_name = "idle"
+		if sprite.sprite_frames.has_animation(anim_name) and sprite.sprite_frames.get_frame_count(anim_name) > 0:
+			var tex: Texture2D = sprite.sprite_frames.get_frame_texture(anim_name, 0)
+			if tex != null:
+				size = tex.get_size() * sprite.scale
+	# AnimatedSprite2D 默认以原点为中心居中
+	return Rect2(center - size * 0.5 + sprite.offset, size)
+
+
+## 获取目标矩形（玩家/敌人精灵周围 + 缓冲）
+func _get_target_rect(kind: String) -> Rect2:
+	var sprite: AnimatedSprite2D = enemy_sprite if kind == "enemy" else player_sprite
+	if is_instance_valid(sprite):
+		return _get_sprite_global_rect(sprite).grow(60.0)
+	# 兜底：战斗区域的上半（敌人）/下半（玩家）
+	var ba_rect: Rect2 = battle_area.get_global_rect()
+	if kind == "enemy":
+		return Rect2(ba_rect.position, Vector2(ba_rect.size.x, ba_rect.size.y * 0.5))
+	return Rect2(ba_rect.position + Vector2(0, ba_rect.size.y * 0.5),
+				 Vector2(ba_rect.size.x, ba_rect.size.y * 0.5))
+
+
+## 鼠标是否在卡牌对应的有效释放目标上
+func _is_mouse_over_valid_drop(card: Control) -> bool:
+	var card_id: String = str(card.get_meta("card_id", ""))
+	var card_data = _get_effective_card_data(card_id)
+	var kind: String = _get_card_target_kind(card_data)
+	return _get_target_rect(kind).has_point(get_global_mouse_position())
+
+
+## 真正执行出牌：扣费、效果、动画
+func _commit_card_play(card_id: String, card: Control) -> void:
+	if not is_instance_valid(card):
+		return
+	var card_data = _get_effective_card_data(card_id)
+	if card_data.is_empty():
+		return
+	var cost: int = _get_card_cost(card_data)
+	if cost > current_mana:
+		_log("[color=red]真元不足！需要 %d，当前 %d[/color]" % [cost, current_mana])
+		AudioManager.play_sfx("mana_fail")
+		_return_card_to_hand(card)
+		return
+
+	var target_kind: String = _get_card_target_kind(card_data)
+
+	# 锁定输入：替换点击层为忽略
+	_disable_card_input(card)
+	_kill_card_tween(card)
+	if _hovered_card == card:
+		_hovered_card = null
+
+	# 计算飞行终点：根据目标类型选择精灵
+	var target_sprite: AnimatedSprite2D = enemy_sprite if target_kind == "enemy" else player_sprite
+	var target_pos: Vector2
+	if is_instance_valid(target_sprite):
+		target_pos = target_sprite.global_position
+	else:
+		target_pos = Vector2(get_viewport().get_visible_rect().size.x * 0.5,
+							  get_viewport().get_visible_rect().size.y * 0.5)
+
+	# 飞行动画：平移到目标 + 缩小 + 淡出
+	var tween = create_tween().set_parallel(true)
+	tween.tween_property(card, "global_position", target_pos, CARD_PLAY_ANIM_TIME) \
+		.set_ease(Tween.EASE_IN)
+	tween.tween_property(card, "scale", Vector2(0.6, 0.6), CARD_PLAY_ANIM_TIME) \
+		.set_ease(Tween.EASE_IN)
+	tween.tween_property(card, "modulate:a", 0.0, CARD_PLAY_ANIM_TIME) \
+		.set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(_free_card_after_play.bind(card))
+
+	# 扣费/效果（立即结算，与视觉并行）
+	current_mana -= cost
+	if card_id == "jianchi" and GameState.variables.get("school_parry_free_first", false):
+		_parry_free_used_this_turn = true
+	_execute_card_effects(card_data)
+	var card_type: String = card_data.get("type", "")
+	if card_type == "ASSAULT":
+		_handle_assault_interrupt()
+	_log("打出 [color=white]%s[/color] (-%d真元)" % [card_data.get("name", ""), cost])
+	EventBus.card_played.emit(card_id)
+	hand.erase(card_id)
+	if card_data.get("exhaust", false):
+		exhaust_pile.append(card_id)
+		_log("  [color=gray]%s 被消耗[/color]" % card_data.get("name", ""))
+	else:
+		discard_pile.append(card_id)
+	card_ui_nodes.erase(card)
+	AudioManager.play_sfx("card_play")
+	_update_ui()
+	call_deferred("_refresh_card_playability")
+	call_deferred("_apply_hand_arc_layout")
+	if enemy_hp <= 0:
+		_on_battle_victory()
+
+
+## 拖拽取消：把卡牌滑回手牌原位
+func _return_card_to_hand(card: Control) -> void:
+	if not is_instance_valid(card):
+		return
+	# 直接用 rest_pos/rest_rot（弧形基准）作为归位目标，比 drag_home 更稳健
+	var rest_pos: Variant = card.get_meta("rest_pos", _drag_home_pos)
+	var rest_rot: Variant = card.get_meta("rest_rot", _drag_home_rot)
+	card.z_index = 100
+	_kill_card_tween(card)
+	var tween = create_tween().set_parallel(true)
+	card.set_meta("card_tween", tween)
+	tween.tween_property(card, "position", rest_pos, 0.18).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "rotation", rest_rot, 0.18).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.18).set_ease(Tween.EASE_OUT)
+	if _hovered_card == card:
+		_hovered_card = null
+
+
+## 把卡牌的点击层置为忽略（出牌动画期间不能再点）
+func _disable_card_input(card: Control) -> void:
+	for child in card.get_children():
+		if child is Button:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## 动画结束后释放卡牌
+func _free_card_after_play(card: Control) -> void:
+	if is_instance_valid(card):
+		card.queue_free()
+
+
+## 刷新所有手牌的可打出状态（真元不足时置灰）
+func _refresh_card_playability() -> void:
+	for card in card_ui_nodes:
+		if not is_instance_valid(card):
+			continue
+		var card_id: String = str(card.get_meta("card_id", ""))
+		var card_data = _get_effective_card_data(card_id)
+		var cost: int = _get_card_cost(card_data)
+		var playable: bool = is_player_turn and cost <= current_mana
+		card.set_meta("is_playable", playable)
+		# 不可打出：降饱和+变暗；可打出：还原（不影响正在拖拽的卡牌）
+		if _dragging_card == card:
+			continue
+		var tween = create_tween()
+		if playable:
+			tween.tween_property(card, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12) \
+				.set_ease(Tween.EASE_OUT)
+		else:
+			tween.tween_property(card, "modulate", Color(0.55, 0.55, 0.55, 0.85), 0.12) \
+				.set_ease(Tween.EASE_OUT)
+
+
+## 手牌弧形排列：计算每张牌的基准位置（rest_pos/rest_rot）并平滑过渡
+## - 跳过拖拽中的卡牌
+## - 悬停中的卡牌只更新 meta，不打断 hover 动画（hover_exit 时会用到新基准）
+func _apply_hand_arc_layout() -> void:
+	var n: int = card_ui_nodes.size()
+	if n == 0:
+		return
+	var container_w: float = hand_container.size.x
+	var container_h: float = hand_container.size.y
+	if container_w <= 1.0:
+		# 容器尚未布局，延迟重试
+		call_deferred("_apply_hand_arc_layout")
+		return
+	var pitch: float = CARD_W * CARD_HAND_OVERLAP  # 卡牌间距
+	var total_span: float = CARD_W + (n - 1) * pitch
+	var start_x: float = (container_w - total_span) * 0.5
+	var baseline_y: float = container_h - CARD_H  # 底对齐
+	var center_idx: float = (n - 1) * 0.5
+	for i in range(n):
+		var card: Control = card_ui_nodes[i]
+		if not is_instance_valid(card):
+			continue
+		var offset_from_center: float = i - center_idx
+		var t: float = offset_from_center / max(center_idx, 1.0)  # [-1, 1]
+		var rot_deg: float = t * CARD_ARC_MAX_ROT
+		# 弧形：边缘卡牌往下沉（屏幕坐标Y增加）
+		var y_drop: float = t * t * CARD_ARC_MAX_DROP
+		var target_pos: Vector2 = Vector2(start_x + i * pitch, baseline_y + y_drop)
+		var target_rot: float = deg_to_rad(rot_deg)
+		# 更新 meta（hover/拖拽取消/出牌动画都用得到）
+		card.set_meta("rest_pos", target_pos)
+		card.set_meta("rest_rot", target_rot)
+		# 拖拽中（含点击未跨阈值的过渡期）：不要动画这张卡，避免与 _input 的 global_position 更新打架
+		if _dragging_card == card:
+			continue
+		# 悬停中：不打断 hover（meta 已更新，hover_exit 时用新基准）
+		if _hovered_card == card:
+			continue
+		# 设置卡牌大小（一次性）
+		if card.size != Vector2(CARD_W, CARD_H):
+			card.size = Vector2(CARD_W, CARD_H)
+		# 平滑过渡
+		_kill_card_tween(card)
+		var tween = create_tween().set_parallel(true)
+		card.set_meta("card_tween", tween)
+		tween.tween_property(card, "position", target_pos, 0.18).set_ease(Tween.EASE_OUT)
+		tween.tween_property(card, "rotation", target_rot, 0.18).set_ease(Tween.EASE_OUT)
+		card.z_index = i
+
+
+## -- 瞄准线（拖拽时从卡牌到目标的直线，颜色反映是否锁定） --
+
+func _ensure_targeting_line() -> void:
+	if _targeting_line != null and is_instance_valid(_targeting_line):
+		return
+	_targeting_line = Control.new()
+	_targeting_line.name = "TargetingLine"
+	_targeting_line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_targeting_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_targeting_line.z_index = 999
+	add_child(_targeting_line)
+	_targeting_line.draw.connect(_draw_targeting_line)
+
+
+func _show_targeting_line() -> void:
+	_ensure_targeting_line()
+	_targeting_line.visible = true
+	_targeting_line.queue_redraw()
+
+
+func _hide_targeting_line() -> void:
+	if _targeting_line != null and is_instance_valid(_targeting_line):
+		_targeting_line.visible = false
+
+
+func _update_targeting_line() -> void:
+	if _targeting_line != null and is_instance_valid(_targeting_line):
+		_targeting_line.queue_redraw()
+
+
+func _draw_targeting_line() -> void:
+	if _dragging_card == null or not is_instance_valid(_dragging_card):
+		return
+	var card_data = _get_effective_card_data(_dragging_card_id)
+	var kind: String = _get_card_target_kind(card_data)
+	var target_sprite: AnimatedSprite2D = enemy_sprite if kind == "enemy" else player_sprite
+	var from: Vector2 = _dragging_card.global_position \
+		+ Vector2(_dragging_card.size.x * 0.5, _dragging_card.size.y * 0.5)
+	var to: Vector2
+	if is_instance_valid(target_sprite):
+		to = target_sprite.global_position
+	else:
+		to = get_global_mouse_position()
+	# 转换到 _targeting_line 局部坐标
+	var t: Transform2D = _targeting_line.get_global_transform().affine_inverse()
+	var local_from: Vector2 = t * from
+	var local_to: Vector2 = t * to
+	# 颜色：锁定=金色实线，未锁定=灰白虚线感（用 alpha 区分）
+	var locked: bool = _is_mouse_over_valid_drop(_dragging_card)
+	var col: Color = Color(1.0, 0.85, 0.35, 0.9) if locked else Color(1.0, 1.0, 1.0, 0.35)
+	_targeting_line.draw_line(local_from, local_to, col, 2.5)
+	_targeting_line.draw_circle(local_to, 10.0, col)
+	# 目标矩形外框（视觉提示玩家"放这里"）
+	var target_rect_local: Rect2 = Rect2(t * _get_target_rect(kind).position, _get_target_rect(kind).size)
+	_targeting_line.draw_rect(target_rect_local, col, false, 1.5)
 
 
 func _on_card_played(card_id: String, card_btn: Control) -> void:
@@ -1932,6 +2424,8 @@ func _on_end_turn() -> void:
 
 func _start_enemy_turn() -> void:
 	_log("[color=red]--- 回合 %d (敌人) ---[/color]" % battle_turn)
+	# 敌人回合：手牌全部不可打出（置灰）
+	call_deferred("_refresh_card_playability")
 
 	# 敌人回合开始：若玩家未在上一回合利用破绽，破绽状态解除
 	if enemy_is_staggered:
@@ -2343,6 +2837,79 @@ func _check_event_conditions(event: Dictionary) -> bool:
 ## -- UI更新 --
 
 
+## 更新敌人意图指示器：玩家回合显示当前意图，敌人回合/无意图时隐藏
+## 数值已包含敌人力量加成、玩家虚弱增伤（所见即所受）
+func _update_intent_ui() -> void:
+	if not is_instance_valid(enemy_intent_panel):
+		return
+	# 敌人回合执行中 / 战斗结束 / 尚无意图 → 隐藏
+	if not is_player_turn or current_intent.is_empty() or _battle_concluding:
+		enemy_intent_panel.visible = false
+		return
+
+	enemy_intent_panel.visible = true
+	var kind: String = current_intent.get("kind", "ATTACK")
+	var cfg: Dictionary = INTENT_ICON_CONFIG.get(kind, INTENT_ICON_CONFIG["UNKNOWN"])
+	var icon_color: Color = cfg.get("color", Color.WHITE)
+	var icon_path: String = cfg.get("path", "")
+
+	# 加载意图纹理图标（自带暗紫底+金边）
+	if icon_path != "":
+		var icon_tex: Texture2D = load(icon_path) as Texture2D
+		if icon_tex:
+			enemy_intent_icon.texture = icon_tex
+		else:
+			enemy_intent_icon.texture = null
+	else:
+		enemy_intent_icon.texture = null
+
+	# 计算显示数值（与 _execute_enemy_intent 里的最终伤害保持一致）
+	var display_amount: String = ""
+	if kind == "ATTACK" or kind == "CAST":
+		var dmg: int = int(current_intent.get("amount", 0))
+		if enemy_statuses.has("strength"):
+			dmg += int(enemy_statuses["strength"].get("stacks", 0))
+		# 玩家虚弱：受伤 +25%（与执行端一致）
+		if player_statuses.has("weak"):
+			dmg = int(dmg * 1.25)
+		display_amount = "%d" % dmg
+	elif kind == "DEFEND":
+		display_amount = "+%d" % int(current_intent.get("amount", 0))
+	elif kind == "BUFF":
+		display_amount = "+%d" % int(current_intent.get("amount", 0))
+	elif kind == "UNKNOWN":
+		display_amount = "?"
+	else:
+		display_amount = str(current_intent.get("amount", 0))
+
+	# 图标已表达类型，数值条只显示数字（颜色按类型）
+	enemy_intent_amount.text = display_amount
+	enemy_intent_amount.add_theme_color_override("font_color", icon_color)
+
+	# 清除旧的附带状态图标
+	for child in enemy_intent_effects.get_children():
+		child.queue_free()
+	# 渲染意图附带的 status 效果（小字提示，如"破2""弱2""力3"）
+	var effects = current_intent.get("effects", [])
+	if effects != null:
+		for eff in effects:
+			if eff.get("kind", "") != "APPLY_STATUS":
+				continue
+			var sid: String = eff.get("status_id", "")
+			var samount: int = int(eff.get("amount", 0))
+			if sid == "" or samount <= 0:
+				continue
+			var scfg: Dictionary = STATUS_ICON_CONFIG.get(sid, {"color": Color.WHITE, "text": "?"})
+			var eff_label := Label.new()
+			eff_label.text = "%s%d" % [scfg.get("text", "?"), samount]
+			eff_label.add_theme_font_size_override("font_size", 14)
+			eff_label.add_theme_color_override("font_color", scfg.get("color", Color.WHITE))
+			eff_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			eff_label.add_theme_constant_override("outline_size", 2)
+			eff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			enemy_intent_effects.add_child(eff_label)
+
+
 func _update_ui() -> void:
 	turn_label.text = "回合: %d" % battle_turn
 
@@ -2398,8 +2965,11 @@ func _update_ui() -> void:
 	else:
 		end_turn_btn.text = "结束回合"
 
+	# 刷新敌人意图指示器（最后调用，确保 statuses 已同步）
+	_update_intent_ui()
 
-## 更新状态图标栏：每个状态一个带色底的小图标+层数文字
+
+## 更新状态图标栏：每个状态一个纹理图标+右下角层数角标
 func _update_status_icons(container: HBoxContainer, statuses: Dictionary) -> void:
 	# 清除旧图标
 	for child in container.get_children():
@@ -2413,66 +2983,74 @@ func _update_status_icons(container: HBoxContainer, statuses: Dictionary) -> voi
 		var icon_text: String = cfg.get("text", sid.substr(0, 2))
 		var icon_path: String = cfg.get("path", "")
 
-		# 图标容器
-		var icon_panel = PanelContainer.new()
-		var panel_style = StyleBoxFlat.new()
-		panel_style.bg_color = Color(icon_color.r * 0.3, icon_color.g * 0.3, icon_color.b * 0.3, 0.85)
-		panel_style.set_corner_radius_all(5)
-		panel_style.set_border_width_all(1)
-		panel_style.border_color = icon_color
-		panel_style.set_content_margin_all(2)
-		icon_panel.add_theme_stylebox_override("panel", panel_style)
-		icon_panel.custom_minimum_size = Vector2(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
-		icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-		# 图标内容：有精灵图用TextureRect，否则用Label
-		if icon_path != "":
-			var tex: Texture2D = load(icon_path) as Texture2D
-			if tex:
-				var tex_rect = TextureRect.new()
-				tex_rect.texture = tex
-				tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				tex_rect.custom_minimum_size = Vector2(STATUS_ICON_SIZE - 6, STATUS_ICON_SIZE - 6)
-				tex_rect.modulate = icon_color
-				tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				icon_panel.add_child(tex_rect)
-			else:
-				# 加载失败回退到文字
-				var fallback = Label.new()
-				fallback.text = icon_text
-				fallback.add_theme_font_size_override("font_size", 11)
-				fallback.add_theme_color_override("font_color", icon_color)
-				fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				icon_panel.add_child(fallback)
-		else:
-			var label = Label.new()
-			label.text = icon_text
-			label.add_theme_font_size_override("font_size", 11)
-			label.add_theme_color_override("font_color", icon_color)
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			icon_panel.add_child(label)
-
-		# 层数标签
-		var stack_label = Label.new()
-		if turns_left > 0:
-			stack_label.text = str(turns_left)
-		else:
-			stack_label.text = str(stacks)
-		stack_label.add_theme_font_size_override("font_size", 10)
-		stack_label.add_theme_color_override("font_color", icon_color)
-		stack_label.add_theme_color_override("font_outline_color", Color.BLACK)
-		stack_label.add_theme_constant_override("outline_size", 1)
-		stack_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-		# 整体包装：图标+层数 水平排列
-		var wrapper = HBoxContainer.new()
-		wrapper.add_theme_constant_override("separation", 1)
+		# 包装控件：固定尺寸，便于绝对定位角标
+		var wrapper = Control.new()
+		wrapper.custom_minimum_size = Vector2(STATUS_ICON_SIZE + 4, STATUS_ICON_SIZE + 4)
 		wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wrapper.add_child(icon_panel)
-		wrapper.add_child(stack_label)
+
+		var tex: Texture2D = null
+		if icon_path != "":
+			tex = load(icon_path) as Texture2D
+
+		if tex:
+			# 新版纹理图标：图标自带暗紫底+金边，直接铺满显示
+			var tex_rect = TextureRect.new()
+			tex_rect.texture = tex
+			tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tex_rect.size = Vector2(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+			tex_rect.position = Vector2(2, 2)
+			tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			wrapper.add_child(tex_rect)
+		else:
+			# 回退：色块+汉字
+			var fb_panel = Panel.new()
+			fb_panel.position = Vector2(2, 2)
+			fb_panel.size = Vector2(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+			var fb_style = StyleBoxFlat.new()
+			fb_style.bg_color = Color(icon_color.r * 0.3, icon_color.g * 0.3, icon_color.b * 0.3, 0.9)
+			fb_style.set_corner_radius_all(6)
+			fb_style.set_border_width_all(1)
+			fb_style.border_color = icon_color
+			fb_panel.add_theme_stylebox_override("panel", fb_style)
+			fb_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var fb_label = Label.new()
+			fb_label.text = icon_text
+			fb_label.add_theme_font_size_override("font_size", 16)
+			fb_label.add_theme_color_override("font_color", icon_color)
+			fb_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fb_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			fb_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			fb_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			fb_panel.add_child(fb_label)
+			wrapper.add_child(fb_panel)
+
+		# 右下角层数/回合角标（小金圆）
+		var count_value: int = turns_left if turns_left > 0 else stacks
+		if count_value > 0:
+			var count_bg = Panel.new()
+			count_bg.size = Vector2(18, 18)
+			count_bg.position = Vector2(STATUS_ICON_SIZE - 6, STATUS_ICON_SIZE - 6)
+			var cb_style = StyleBoxFlat.new()
+			cb_style.bg_color = Color(0.10, 0.07, 0.16, 0.96)
+			cb_style.set_corner_radius_all(9)
+			cb_style.set_border_width_all(1)
+			cb_style.border_color = Color(0.78, 0.66, 0.43, 0.95)
+			count_bg.add_theme_stylebox_override("panel", cb_style)
+			count_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var count_label = Label.new()
+			count_label.text = str(count_value)
+			count_label.add_theme_font_size_override("font_size", 11)
+			count_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+			count_label.add_theme_color_override("font_outline_color", Color.BLACK)
+			count_label.add_theme_constant_override("outline_size", 2)
+			count_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			count_bg.add_child(count_label)
+			wrapper.add_child(count_bg)
+
 		container.add_child(wrapper)
 
 

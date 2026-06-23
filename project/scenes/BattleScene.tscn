@@ -178,16 +178,15 @@ anchor_right = 0.16
 anchor_bottom = 0.5
 text = "弃牌堆: 0"
 
-[node name="HandContainer" type="HBoxContainer" parent="CardArea" unique_id=489625169]
+[node name="HandContainer" type="Control" parent="CardArea" unique_id=489625169]
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.18
+anchor_left = 0.05
 anchor_top = 1.0
-anchor_right = 0.82
+anchor_right = 0.95
 anchor_bottom = 1.0
 offset_top = -290.0
 offset_bottom = -70.0
-alignment = 1
 
 [node name="EndTurnButton" type="Button" parent="CardArea" unique_id=475369233]
 layout_mode = 1
