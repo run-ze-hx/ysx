@@ -13,6 +13,4 @@ skills-lock.json
 *.zip
 
 # Godot editor cache
-project/.godot/editor/
-project/.godot/imported/
-project/.godot/uid_cache.bin
+project/.godot/
