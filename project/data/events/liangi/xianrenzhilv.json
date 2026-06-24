@@ -1,0 +1,79 @@
+{
+  "id": "xianrenzhilv",
+  "name": "仙人指路",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 5
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "山径转角处，一位白须老者盘膝坐在青石之上，周身灵气盈然。你上前几步，他缓缓睁眼，目光如电。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "白发老者",
+      "portrait": null,
+      "text": "「少年人，缘法至此。老夫观你骨根尚可，但前路凶险——你想要什么？」",
+      "choices": [
+        {
+          "text": "「求灵石，以备修行之资」（+50 灵气）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_lingqi",
+              "amount": 50
+            },
+            {
+              "kind": "set_var",
+              "key": "xianrenzhilv_choice",
+              "value": "lingqi"
+            }
+          ]
+        },
+        {
+          "text": "「求一卷剑诀，以强杀伐」（随机得一张稀有剑卡）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "qianjianjue",
+              "type": "card"
+            },
+            {
+              "kind": "set_var",
+              "key": "xianrenzhilv_choice",
+              "value": "sword_card"
+            }
+          ]
+        },
+        {
+          "text": "「求问前路，吉凶如何」（得一句箴言，无实际收益）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "xianrenzhilv_choice",
+              "value": "wisdom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/mountain_path_night",
+      "speaker": "",
+      "portrait": null,
+      "text": "老者微微一笑，化作一道清风散去。只留下山间回响——「剑者，心之所向；道者，行之所至。」",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}

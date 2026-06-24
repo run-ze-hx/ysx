@@ -1,0 +1,100 @@
+{
+  "id": "gujiannrenzhu",
+  "name": "古剑认主",
+  "triggers": [
+    {
+      "type": "PROGRESS",
+      "progress": 12
+    }
+  ],
+  "conditions": [],
+  "scenes": [
+    {
+      "bg": "art/bg/dark_clearing",
+      "speaker": "",
+      "portrait": null,
+      "text": "山涧深处，一道剑鸣穿透雾气。你循声而去，只见一柄锈迹斑斑的古剑斜插在青石台上，剑身刻满晦涩符文。",
+      "choices": []
+    },
+    {
+      "bg": "art/bg/dark_clearing",
+      "speaker": "",
+      "portrait": null,
+      "text": "古剑似有所感，剑身轻颤，三道不同的剑意自剑身扩散——你心念一动，选其一而悟：",
+      "choices": [
+        {
+          "text": "「万剑归宗之意」（习得万剑诀）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "wanjianjue",
+              "type": "card"
+            },
+            {
+              "kind": "set_var",
+              "key": "gujiannrenzhu_choice",
+              "value": "wanjianjue"
+            }
+          ]
+        },
+        {
+          "text": "「千剑齐发之意」（习得千剑诀）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "qianjianjue",
+              "type": "card"
+            },
+            {
+              "kind": "set_var",
+              "key": "gujiannrenzhu_choice",
+              "value": "qianjianjue"
+            }
+          ]
+        },
+        {
+          "text": "「一剑破万法之意」（习得一剑破万法）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "add_item",
+              "id": "yijianpowanfa",
+              "type": "card"
+            },
+            {
+              "kind": "set_var",
+              "key": "gujiannrenzhu_choice",
+              "value": "yijianpowanfa"
+            }
+          ]
+        },
+        {
+          "text": "「剑非我道，转身离去」（不取剑）",
+          "conditions": [],
+          "effects": [
+            {
+              "kind": "set_var",
+              "key": "gujiannrenzhu_choice",
+              "value": "refuse"
+            },
+            {
+              "kind": "add_hp",
+              "amount": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bg": "art/bg/dark_clearing",
+      "speaker": "",
+      "portrait": null,
+      "text": "古剑重归沉寂。你心中若有明悟——剑道路远，唯心所向。",
+      "choices": []
+    }
+  ],
+  "on_complete": [],
+  "repeatable": false
+}
