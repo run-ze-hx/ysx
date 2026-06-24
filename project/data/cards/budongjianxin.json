@@ -1,0 +1,14 @@
+{
+  "id": "budongjianxin",
+  "name": "不动剑心",
+  "type": "DEFEND",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "获得 8 护盾；若仙剑 ≥ 5，额外 +3 护盾",
+  "effects": [
+    {"kind": "BLOCK", "amount": 8, "target": "SELF"},
+    {"kind": "BLOCK_CONDITIONAL", "amount": 3, "target": "SELF", "condition": "XIANJIAN_AT_LEAST", "threshold": 5}
+  ],
+  "illustration": "res://assets/art/card/budongjianxin.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "qianjianjue",
+  "name": "千剑诀",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 3,
+  "description": "造成 5 伤害 × 仙剑层数",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 5, "target": "ENEMY", "multiply_by_xianjian": true}
+  ],
+  "illustration": "res://assets/art/card/qianjianjue.png"
+}

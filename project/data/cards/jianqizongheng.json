@@ -1,0 +1,13 @@
+{
+  "id": "jianqizongheng",
+  "name": "剑气纵横",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "造成 4 伤害 × (仙剑层数 / 2)",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 4, "target": "ENEMY", "multiply_by_xianjian": true, "xianjian_divisor": 2}
+  ],
+  "illustration": "res://assets/art/card/jianqizongheng.png"
+}

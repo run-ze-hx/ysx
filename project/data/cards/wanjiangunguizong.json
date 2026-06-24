@@ -1,0 +1,15 @@
+{
+  "id": "wanjiangunguizong",
+  "name": "万剑归宗",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 3,
+  "description": "造成 2 伤害 × 仙剑；手牌中每张「剑」类卡 +1 仙剑（结算后清零）",
+  "effects": [
+    {"kind": "DAMAGE_XIANJIAN_WITH_HAND_BONUS", "amount": 2, "target": "ENEMY", "card_tag": "sword"}
+  ],
+  "exhaust": true,
+  "tags": ["sword"],
+  "illustration": "res://assets/art/card/wanjiangunguizong.png"
+}

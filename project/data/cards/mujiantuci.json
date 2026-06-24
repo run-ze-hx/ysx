@@ -1,0 +1,14 @@
+{
+  "id": "mujiantuci",
+  "name": "木剑突刺",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 0,
+  "description": "造成 3 伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY"}
+  ],
+  "tags": ["sword"],
+  "illustration": "res://assets/art/card/mujiantuci.png"
+}

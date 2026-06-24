@@ -1,0 +1,14 @@
+{
+  "id": "jianyingpokong",
+  "name": "剑影破空",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "造成 9 伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 9, "target": "ENEMY"}
+  ],
+  "tags": ["sword"],
+  "illustration": "res://assets/art/card/jianyingpokong.png"
+}

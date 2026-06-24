@@ -1,0 +1,14 @@
+{
+  "id": "jichujianshu",
+  "name": "基础剑术",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "造成 5 伤害",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 5, "target": "ENEMY"}
+  ],
+  "tags": ["sword"],
+  "illustration": "res://assets/art/card/jichujianshu.png"
+}

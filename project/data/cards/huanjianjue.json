@@ -1,0 +1,14 @@
+{
+  "id": "huanjianjue",
+  "name": "幻剑诀",
+  "type": "ATTACK",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "造成 4 伤害，+1 仙剑",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 4, "target": "ENEMY"},
+    {"kind": "ADD_XIANJIAN", "amount": 1, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/huanjianjue.png"
+}

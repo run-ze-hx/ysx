@@ -1,0 +1,14 @@
+{
+  "id": "jianyicuiti",
+  "name": "剑意淬体",
+  "type": "SKILL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 0,
+  "description": "弃 1 张牌，+2 仙剑",
+  "effects": [
+    {"kind": "DISCARD", "amount": 1, "target": "SELF"},
+    {"kind": "ADD_XIANJIAN", "amount": 2, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/jianyicuiti.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ningjujianyi",
+  "name": "凝聚剑意",
+  "type": "SKILL",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "+2 仙剑",
+  "effects": [
+    {"kind": "ADD_XIANJIAN", "amount": 2, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/ningjujianyi.png"
+}

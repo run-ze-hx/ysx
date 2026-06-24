@@ -1,0 +1,13 @@
+{
+  "id": "jianxintongming",
+  "name": "剑心通明",
+  "type": "SKILL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "抽 2 张牌",
+  "effects": [
+    {"kind": "DRAW", "amount": 2}
+  ],
+  "illustration": "res://assets/art/card/jianxintongming.png"
+}

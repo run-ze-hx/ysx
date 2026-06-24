@@ -1,0 +1,14 @@
+{
+  "id": "yujianjue",
+  "name": "御剑诀",
+  "type": "SKILL",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "+1 仙剑，获得 4 护盾",
+  "effects": [
+    {"kind": "ADD_XIANJIAN", "amount": 1, "target": "SELF"},
+    {"kind": "BLOCK", "amount": 4, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/yujianjue.png"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "yijianpowanfa",
+  "name": "一剑破万法",
+  "type": "ATTACK",
+  "rarity": "RARE",
+  "element": "none",
+  "cost": 3,
+  "description": "造成 10 伤害 × 仙剑层数（消耗）",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 10, "target": "ENEMY", "multiply_by_xianjian": true}
+  ],
+  "exhaust": true,
+  "illustration": "res://assets/art/card/yijianpowanfa.png"
+}

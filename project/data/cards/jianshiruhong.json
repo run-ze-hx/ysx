@@ -1,0 +1,13 @@
+{
+  "id": "jianshiruhong",
+  "name": "剑势如虹",
+  "type": "SPELL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "本回合每打出 1 张攻击牌 +1 仙剑",
+  "effects": [
+    {"kind": "ADD_XIANJIAN_PER_ATTACK", "amount": 1, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/jianshiruhong.png"
+}

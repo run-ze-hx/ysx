@@ -1,0 +1,13 @@
+{
+  "id": "xinjianshu",
+  "name": "心剑术",
+  "type": "SKILL",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "+3 仙剑",
+  "effects": [
+    {"kind": "ADD_XIANJIAN", "amount": 3, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/xinjianshu.png"
+}

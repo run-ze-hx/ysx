@@ -1,0 +1,13 @@
+{
+  "id": "wanjianjue",
+  "name": "万剑诀",
+  "type": "ATTACK",
+  "rarity": "UNCOMMON",
+  "element": "none",
+  "cost": 2,
+  "description": "造成 3 伤害 × 仙剑层数",
+  "effects": [
+    {"kind": "DAMAGE", "amount": 3, "target": "ENEMY", "multiply_by_xianjian": true}
+  ],
+  "illustration": "res://assets/art/card/wanjianjue.png"
+}

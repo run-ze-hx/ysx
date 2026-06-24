@@ -1,0 +1,14 @@
+{
+  "id": "jianyijidang",
+  "name": "剑意激荡",
+  "type": "SKILL",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 0,
+  "description": "+1 仙剑，抽 1 张牌",
+  "effects": [
+    {"kind": "ADD_XIANJIAN", "amount": 1, "target": "SELF"},
+    {"kind": "DRAW", "amount": 1}
+  ],
+  "illustration": "res://assets/art/card/jianyijidang.png"
+}

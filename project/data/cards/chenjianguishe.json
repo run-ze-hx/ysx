@@ -1,0 +1,14 @@
+{
+  "id": "chenjianguishe",
+  "name": "沉剑归鞘",
+  "type": "SKILL",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "+1 真元，抽 1 张牌",
+  "effects": [
+    {"kind": "ADD_MANA", "amount": 1, "target": "SELF"},
+    {"kind": "DRAW", "amount": 1}
+  ],
+  "illustration": "res://assets/art/card/chenjianguishe.png"
+}

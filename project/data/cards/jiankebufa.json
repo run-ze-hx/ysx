@@ -1,0 +1,13 @@
+{
+  "id": "jiankebufa",
+  "name": "剑客步伐",
+  "type": "DEFEND",
+  "rarity": "COMMON",
+  "element": "none",
+  "cost": 1,
+  "description": "获得 5 护盾",
+  "effects": [
+    {"kind": "BLOCK", "amount": 5, "target": "SELF"}
+  ],
+  "illustration": "res://assets/art/card/jiankebufa.png"
+}
