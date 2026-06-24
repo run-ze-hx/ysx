@@ -69,12 +69,14 @@ func new_game(new_seed: int = -1) -> void:
 	hp = 50
 	max_hp = 50
 	lingqi = 0
-	# 初始牌组：火球术×2, 金钟罩×4, 凝神×2, 突刺×2, 灵力冲击×1
-	deck = ["fireball", "fireball",
-			"jinzhongzhao", "jinzhongzhao", "jinzhongzhao", "jinzhongzhao",
-			"ningshen", "ningshen",
-			"tuci", "tuci",
-			"spirit_strike"]
+	# 初始牌组：木剑突刺×2, 基础剑术×1, 剑客步伐×1, 凝聚剑意×1, 突刺×1, 金钟罩×1, 灵气涌动×1
+	deck = ["mujiantuci", "mujiantuci",
+			"jichujianshu",
+			"jiankebufa",
+			"ningjujianyi",
+			"tuci",
+			"jinzhongzhao",
+			"lingqiyongdong"]
 	# 初始功法
 	techniques = [
 		{"id": "jingxinjue", "level": 0, "battles_since_last_bt": 0},

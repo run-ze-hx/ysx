@@ -66,6 +66,8 @@ var player_block: int = 0
 var player_hp_battle: int = 30
 var player_max_hp_battle: int = 30
 var player_statuses: Dictionary = {}
+# 仙剑层数（剑修·万剑归宗核心机制）— 存储在 player_statuses["xianjian"]
+const XIANJIAN_STATUS_KEY := "xianjian"
 # BLOCK 成长：每打出一张防御卡 +1（封顶 +3），让防御流派也能滚雪球
 var block_growth_stacks: int = 0
 const BLOCK_GROWTH_CAP: int = 3
@@ -1836,6 +1838,44 @@ func _execute_card_effects(card_data: Dictionary) -> void:
 	_apply_element_status(card_data)
 
 
+## 获取当前仙剑层数
+func _get_xianjian_count() -> int:
+	return int(player_statuses.get(XIANJIAN_STATUS_KEY, 0))
+
+
+## 增加仙剑层数并刷新 UI
+func _add_xianjian(amount: int) -> void:
+	var current: int = _get_xianjian_count()
+	player_statuses[XIANJIAN_STATUS_KEY] = current + amount
+	_update_xianjian_ui()
+	_log("  [color=gold]⚔ 仙剑 +%d（当前 %d）[/color]" % [amount, _get_xianjian_count()])
+
+
+## 仙剑 UI 显示（玩家血条上方金色剑形 + 数字）
+func _update_xianjian_ui() -> void:
+	if battle_area == null:
+		return
+	var xj_label: Label = battle_area.get_node_or_null("PlayerXianjianLabel")
+	if xj_label == null:
+		xj_label = Label.new()
+		xj_label.name = "PlayerXianjianLabel"
+		xj_label.add_theme_font_size_override("font_size", 20)
+		xj_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+		xj_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		xj_label.add_theme_constant_override("outline_size", 3)
+		xj_label.z_index = 10
+		xj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		battle_area.add_child(xj_label)
+	if player_hp_bar != null:
+		xj_label.global_position = Vector2(
+			player_hp_bar.global_position.x,
+			player_hp_bar.global_position.y - 32
+		)
+	var count: int = _get_xianjian_count()
+	xj_label.text = "⚔ 仙剑 %d" % count
+	xj_label.visible = count > 0
+
+
 func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 	var kind = eff.get("kind", "")
 	var amount = eff.get("amount", 0)
@@ -1848,6 +1888,56 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			damage_type = el
 
 	match kind:
+		"ADD_XIANJIAN":
+			if target == "SELF":
+				_add_xianjian(amount)
+		"ADD_XIANJIAN_PER_ATTACK":
+			# 剑势如虹能力：本回合每次打出 ATTACK 牌后 +N 仙剑
+			if target == "SELF":
+				GameState.variables["xianjian_per_attack_this_turn"] = amount
+				_log("  [color=gold]⚔ 剑势如虹：本回合每次攻击牌 +%d 仙剑[/color]" % amount)
+		"DISCARD":
+			if target == "SELF":
+				var to_discard: int = min(amount, hand.size())
+				for _i in range(to_discard):
+					if hand.is_empty():
+						break
+					var idx: int = RNGService.randi_range(0, hand.size() - 1)
+					var discarded_id: String = hand[idx]
+					hand.remove_at(idx)
+					discard_pile.append(discarded_id)
+				_log("  弃 %d 张牌" % to_discard)
+				call_deferred("_refresh_hand_ui")
+		"BLOCK_CONDITIONAL":
+			if target == "SELF":
+				var cond: String = str(eff.get("condition", ""))
+				var threshold: int = int(eff.get("threshold", 0))
+				var triggered: bool = false
+				if cond == "XIANJIAN_AT_LEAST":
+					triggered = _get_xianjian_count() >= threshold
+				if triggered:
+					player_block += amount
+					_log("  [color=blue]+%d 护盾（仙剑≥%d 条件满足）[/color]" % [amount, threshold])
+					call_deferred("_update_ui")
+		"DAMAGE_XIANJIAN_WITH_HAND_BONUS":
+			if target == "ENEMY":
+				# 万剑归宗终极：仙剑 + 手牌中「剑」类卡数 → 乘算
+				var hand_bonus: int = 0
+				var tag: String = str(eff.get("card_tag", "sword"))
+				for card_id in hand:
+					var cdata: Dictionary = ContentRegistry.get_card(card_id) if ContentRegistry.has_card(str(card_id)) else {}
+					var tags: Array = cdata.get("tags", [])
+					if tag in tags:
+						hand_bonus += 1
+				var xj_total: int = _get_xianjian_count() + hand_bonus
+				var multiplier: int = max(1, xj_total)
+				var eff_copy: Dictionary = eff.duplicate(true)
+				eff_copy["kind"] = "DAMAGE"
+				eff_copy["amount"] = amount * multiplier
+				eff_copy.erase("multiply_by_xianjian")
+				_log("  [color=gold]⚔ 万剑归宗！手牌剑 %d + 仙剑 %d = ×%d[/color]" % [hand_bonus, _get_xianjian_count(), multiplier])
+				_execute_effect(eff_copy, source)
+				return
 		"SELF_DAMAGE":
 			if target == "SELF":
 				player_hp_battle -= amount
@@ -1891,6 +1981,13 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 				# 玩家全局伤害倍率（来自奖励/献血，可叠加）
 				var damage_mult: float = float(GameState.variables.get("player_damage_mult", 1.0))
 				var base_amount: int = int((amount + bonus + fireball_permanent_bonus + lightning_bonus + stance_bonus) * damage_mult * school_mult)
+				# 仙剑乘算（剑修流派核心）：multiply_by_xianjian=true 时改写为 amount × (仙剑/divisor)
+				if eff.get("multiply_by_xianjian", false):
+					var xj_divisor: int = int(eff.get("xianjian_divisor", 1))
+					var xj_count: int = _get_xianjian_count()
+					var xj_multiplier: int = max(1, int(xj_count / xj_divisor))
+					base_amount = int(amount * xj_multiplier * damage_mult * school_mult)
+					_log("  [color=gold]⚔ × 仙剑 %d（÷%d = ×%d）→ 基础 %d[/color]" % [xj_count, xj_divisor, xj_multiplier, base_amount])
 				# 脆弱(vulnerable)：敌人受伤+50%
 				var vuln_mult: float = 1.0
 				if enemy_statuses.has("vulnerable"):
@@ -2070,6 +2167,10 @@ func _apply_element_status(card_data: Dictionary) -> void:
 			_apply_status("ENEMY", "chudian", 2)
 			_log("  [color=yellow]触电！敌人持续触电2回合[/color]")
 			_show_hit_effect("sprite_lightning")
+	# 剑势如虹能力触发：本回合每次打出攻击牌后 +N 仙剑
+	var per_attack_bonus: int = int(GameState.variables.get("xianjian_per_attack_this_turn", 0))
+	if per_attack_bonus > 0:
+		_add_xianjian(per_attack_bonus)
 
 
 ## -- 状态效果系统 --
@@ -2583,6 +2684,8 @@ func _update_stagger_ui() -> void:
 func _on_end_turn() -> void:
 	if not is_player_turn:
 		return
+	# 回合结束：清零「剑势如虹」单回合能力
+	GameState.variables.erase("xianjian_per_attack_this_turn")
 	is_player_turn = false
 	end_turn_btn.disabled = true
 	elixir_btn.disabled = true
