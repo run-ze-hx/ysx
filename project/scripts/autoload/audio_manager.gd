@@ -4,9 +4,9 @@ extends Node
 ## BGM播放器
 var _bgm_player: AudioStreamPlayer = null
 ## BGM音量(0~1)
-var bgm_volume: float = 0.7
+var bgm_volume: float = 0.45
 ## SFX音量(0~1)
-var sfx_volume: float = 0.9
+var sfx_volume: float = 0.55
 
 ## 封面氛围钟声播放器（只在封面生效，每5秒播一次，0.8倍速延长）
 var _ambient_bell_player: AudioStreamPlayer = null
@@ -53,19 +53,16 @@ const BGM_PATHS: Dictionary = {
 const AMBIENT_BELL_PATH: String = "res://assets/audio/sfx/sfx_bell.mp3"
 const AMBIENT_BELL_INTERVAL: float = 8.0  # 每8秒播放一次
 const AMBIENT_BELL_PITCH: float = 0.6  # 0.6倍速，延长声音
-const AMBIENT_BELL_VOLUME_DB: float = 8.0  # 放大钟声音量
+const AMBIENT_BELL_VOLUME_DB: float = -6.0  # 氛围钟声压低，避免盖过 BGM
 
 ## BGM额外音量加成（个别BGM音源偏小时在此加增益）
 const BGM_VOLUME_BOOSTS := {
-	"battle": 10.0,  # 战斗恐怖氛围BGM 音源偏小，额外+10dB
+	# 战斗 BGM 音源已正常，不再额外推高
 }
 
 ## SFX额外音量加成（打出手牌等需要突出的音效在此加增益）
 const SFX_VOLUME_BOOSTS := {
-	"slash": 6.0,  # 打出物理攻击牌
-	"fireball": 6.0,  # 打出火球术
-	"lightning": 6.0,  # 打出雷电牌
-	"bell": 4.0,  # 金钟罩钟声
+	# 基础 sfx_volume 已足够清晰，不再逐项加增益（避免削波）
 }
 
 ## 剧情配音播放器（独立，避免被BGM/SFX打断；切场景/换帧时停上一句）
@@ -73,8 +70,8 @@ var _voice_player: AudioStreamPlayer = null
 var _voice_cache: Dictionary = {}
 const VOICE_DIR := "res://assets/audio/voice/"
 
-## 剧情配音额外音量加成（TTS生成的音源普遍偏小，统一在此加增益）
-const VOICE_VOLUME_BOOST: float = 18.0  # +18dB
+## 剧情配音额外音量加成（TTS 音源偏小，统一小幅度增益）
+const VOICE_VOLUME_BOOST: float = 4.0  # +4dB（原来 +18dB 过大导致削波）
 
 
 

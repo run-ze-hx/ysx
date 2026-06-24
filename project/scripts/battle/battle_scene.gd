@@ -1840,13 +1840,16 @@ func _execute_card_effects(card_data: Dictionary) -> void:
 
 ## 获取当前仙剑层数
 func _get_xianjian_count() -> int:
-	return int(player_statuses.get(XIANJIAN_STATUS_KEY, 0))
+	var entry: Variant = player_statuses.get(XIANJIAN_STATUS_KEY, {})
+	if entry is Dictionary:
+		return int(entry.get("stacks", 0))
+	return 0
 
 
 ## 增加仙剑层数并刷新 UI
 func _add_xianjian(amount: int) -> void:
 	var current: int = _get_xianjian_count()
-	player_statuses[XIANJIAN_STATUS_KEY] = current + amount
+	player_statuses[XIANJIAN_STATUS_KEY] = {"stacks": current + amount, "turns_left": -1}
 	_update_xianjian_ui()
 	_log("  [color=gold]⚔ 仙剑 +%d（当前 %d）[/color]" % [amount, _get_xianjian_count()])
 
@@ -3259,8 +3262,14 @@ func _update_status_icons(container: HBoxContainer, statuses: Dictionary) -> voi
 		child.queue_free()
 	# 添加新图标
 	for sid in statuses:
-		var stacks: int = statuses[sid].get("stacks", 0)
-		var turns_left: int = statuses[sid].get("turns_left", -1)
+		# 仙剑由专属 PlayerXianjianLabel 显示，不进状态图标栏
+		if sid == XIANJIAN_STATUS_KEY:
+			continue
+		var status_entry: Variant = statuses[sid]
+		if not (status_entry is Dictionary):
+			continue
+		var stacks: int = status_entry.get("stacks", 0)
+		var turns_left: int = status_entry.get("turns_left", -1)
 		var cfg: Dictionary = STATUS_ICON_CONFIG.get(sid, {"color": Color(0.8, 0.8, 0.8), "text": sid.substr(0, 2), "path": ""})
 		var icon_color: Color = cfg.get("color", Color(0.8, 0.8, 0.8))
 		var icon_text: String = cfg.get("text", sid.substr(0, 2))
