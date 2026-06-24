@@ -924,11 +924,16 @@ func _apply_event_reward() -> void:
 			GameState.hp = min(GameState.max_hp, GameState.hp + amount)
 			_log_event("找到一处灵泉，恢复 %d HP" % amount)
 		"card":
-			var available_cards = ["lieyanshan", "hanbingci", "leitingzhan", "xuanwudun"]
+			# 从当前激活卡池随机抽 1 张（剑修 demo：通用 7 张 + 剑修流派卡）
+			var available_cards: Array = ContentRegistry.get_active_pool_card_ids().filter(
+				func(cid): return str(cid) not in GameState.deck
+			)
+			if available_cards.is_empty():
+				available_cards = ContentRegistry.get_active_pool_card_ids()
 			var card_id = RNGService.pick_random(available_cards)
 			if card_id != null:
 				GameState.add_card_to_deck(str(card_id))
-				_log_event("获得法术: %s" % ContentRegistry.get_card(str(card_id)).get("name", str(card_id)))
+				_log_event("获得卡牌: %s" % ContentRegistry.get_card(str(card_id)).get("name", str(card_id)))
 
 
 func _refresh_map() -> void:
@@ -1891,9 +1896,12 @@ func _generate_shop_inventory() -> void:
 
 	# 随机选取3-4张功法手牌（不含已在牌组的）
 	# 商店卖 ATTACK/SKILL/DEFEND/SPELL/ASSAULT（不卖 DERIVED 衍生卡）
+	# 仅从当前激活卡池选取（剑修 demo：7 通用 + 剑修卡）
 	var available_cards: Array = []
 	for card_id in ContentRegistry.cards:
 		if str(card_id) not in GameState.deck:
+			if not ContentRegistry.is_card_in_active_pool(str(card_id)):
+				continue
 			var card = ContentRegistry.get_card(str(card_id))
 			var ctype: String = card.get("type", "")
 			if ctype in ["ATTACK", "SKILL", "DEFEND", "SPELL", "ASSAULT"]:

@@ -992,22 +992,22 @@ func start_battle(enemy: String) -> void:
 	stance_last_element = ""
 	stance_consecutive = 0
 
-	# 精英倍率：精英战斗 HP×1.5，伤害×1.5
+	# 精英倍率：精英战斗 HP×1.3，伤害×1.3
 	if current_battle_node_type == "ELITE":
-		enemy_max_hp = int(enemy_max_hp * 1.5)
+		enemy_max_hp = int(enemy_max_hp * 1.3)
 		enemy_hp = enemy_max_hp
 		for intent in enemy_intents:
 			if intent.has("amount"):
-				intent["amount"] = int(intent["amount"] * 1.5)
-		_log("[color=orange]精英战斗！敌人血量和伤害×1.5[/color]")
+				intent["amount"] = int(intent["amount"] * 1.3)
+		_log("[color=orange]精英战斗！敌人血量和伤害×1.3[/color]")
 
 	# 地图节点递增：每通过一个地图节点，后续敌人增强
-	# 普通怪 HP+15/步、伤害与防御×1.1/步；精英怪 HP+30/步、×1.2/步；Boss 不增强
+	# 普通怪 HP+8/步、伤害与防御×1.05/步；精英怪 HP+15/步、×1.08/步；Boss 不增强
 	var steps: int = max(0, GameState.visited_nodes.size() - 1)
 	if steps > 0 and not enemy_data.get("tags", []).has("boss"):
 		var is_elite_node: bool = (current_battle_node_type == "ELITE")
-		var hp_per_step: int = 30 if is_elite_node else 15
-		var mult_per_step: float = 1.2 if is_elite_node else 1.1
+		var hp_per_step: int = 15 if is_elite_node else 8
+		var mult_per_step: float = 1.08 if is_elite_node else 1.05
 		var hp_inc_total: int = hp_per_step * steps
 		var mult_total: float = pow(mult_per_step, steps)
 		enemy_max_hp += hp_inc_total
@@ -2848,6 +2848,7 @@ func _execute_enemy_intent() -> void:
 				total_dmg = int(total_dmg * 1.25)
 			var actual = max(0, total_dmg - player_block)
 			player_block = max(0, player_block - total_dmg)
+			actual = _cap_incoming_damage(actual)
 			player_hp_battle -= actual
 			_log("%s [color=red]攻击 %d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
 			if player_block > 0 and actual == 0:
@@ -2902,6 +2903,7 @@ func _execute_enemy_intent() -> void:
 				total_cast = int(total_cast * 1.25)
 			var actual = max(0, total_cast - player_block)
 			player_block = max(0, player_block - total_cast)
+			actual = _cap_incoming_damage(actual)
 			player_hp_battle -= actual
 			_log("%s 施法造成 [color=purple]%d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
 			AudioManager.play_sfx("hit")
@@ -2923,6 +2925,7 @@ func _execute_enemy_intent() -> void:
 				total_unk = _apply_first_hit_reduce(total_unk)
 				var actual = max(0, total_unk - player_block)
 				player_block = max(0, player_block - total_unk)
+				actual = _cap_incoming_damage(actual)
 				player_hp_battle -= actual
 				_log("%s 突然[color=red]攻击 %d 伤害[/color]" % [enemy_data.get("name", "敌人"), actual])
 
@@ -3362,6 +3365,23 @@ func _apply_first_hit_reduce(total_dmg: int) -> int:
 				_log("  [color=gold]五行旗护体！伤害减半 %d→%d[/color]" % [total_dmg, reduced])
 				return reduced
 	return total_dmg
+
+
+## 单次受到的敌方伤害上限（防止一击秒杀）
+## 普通怪 ≤50% max_hp；精英 ≤35%；Boss ≤40%
+func _cap_incoming_damage(dmg: int) -> int:
+	if dmg <= 0 or player_max_hp_battle <= 0:
+		return dmg
+	var cap_ratio: float = 0.5
+	if current_battle_node_type == "BOSS" or enemy_data.get("tags", []).has("boss"):
+		cap_ratio = 0.4
+	elif current_battle_node_type == "ELITE":
+		cap_ratio = 0.35
+	var cap_value: int = int(player_max_hp_battle * cap_ratio)
+	if dmg > cap_value:
+		_log("  [color=gray]伤害上限保护 %d→%d[/color]" % [dmg, cap_value])
+		return cap_value
+	return dmg
 
 
 ## -- 清除动态创建的法宝/灵宠按钮 --

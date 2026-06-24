@@ -265,3 +265,27 @@ func get_enemies_by_tag(tag: String) -> Array:
 ## 返回所有已注册的法宝ID（用于宝藏节点随机抽取）
 func get_all_relic_ids() -> Array:
 	return relics.keys()
+
+
+## --- 当前激活卡池（剑修 demo） ---
+## 跨流派通用 7 张 + 所有带 "sword" tag 的流派卡；其余 24 张不进 reward/shop
+const GENERIC_ACTIVE_POOL: Array = [
+	"tuci", "jinzhongzhao", "ningshen", "lingqiyongdong",
+	"huishenjue", "spirit_strike", "taiqinghushen"
+]
+
+func is_card_in_active_pool(card_id: String) -> bool:
+	if card_id in GENERIC_ACTIVE_POOL:
+		return true
+	var card: Dictionary = cards.get(card_id, {})
+	if card.is_empty():
+		return false
+	return "sword" in card.get("tags", [])
+
+func get_active_pool_card_ids() -> Array:
+	var result: Array = []
+	for cid in cards.keys():
+		if is_card_in_active_pool(cid):
+			result.append(cid)
+	return result
+
