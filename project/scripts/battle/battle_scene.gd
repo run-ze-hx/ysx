@@ -1111,6 +1111,7 @@ func _start_player_turn() -> void:
 		for _i in range(pending_next_turn_draw):
 			_draw_card()
 		_log("  [color=cyan]凝神生效：额外抽 %d 张牌[/color]" % pending_next_turn_draw)
+		AudioManager.play_sfx("card_draw")
 		pending_next_turn_draw = 0
 	player_block = 0
 	first_hit_reduced = false
@@ -1139,6 +1140,8 @@ func _start_player_turn() -> void:
 	var draw_count = GameState.get_draw_count()
 	for _i in range(draw_count):
 		_draw_card()
+	if draw_count > 0:
+		AudioManager.play_sfx("card_draw")
 
 	_pick_enemy_intent()
 	_refresh_active_skill_buttons()
@@ -1162,7 +1165,6 @@ func _draw_card() -> void:
 	var card_id = draw_pile.pop_front()
 	hand.append(card_id)
 	_add_card_to_ui(card_id)
-	AudioManager.play_sfx("card_draw")
 
 
 ## 卡牌升级加成：id 以 "+" 结尾表示已升级（休息点参悟）
@@ -1582,7 +1584,6 @@ func _commit_card_play(card_id: String, card: Control) -> void:
 	else:
 		discard_pile.append(card_id)
 	card_ui_nodes.erase(card)
-	AudioManager.play_sfx("card_play")
 	_update_ui()
 	call_deferred("_refresh_card_playability")
 	call_deferred("_apply_hand_arc_layout")
@@ -2060,6 +2061,8 @@ func _execute_effect(eff: Dictionary, source: Dictionary = {}) -> void:
 			if target == "SELF":
 				for _i in range(amount):
 					_draw_card()
+				if amount > 0:
+					AudioManager.play_sfx("card_draw")
 		"HEAL":
 			if target == "SELF":
 				player_hp_battle = min(player_max_hp_battle, player_hp_battle + amount)
@@ -2379,7 +2382,7 @@ func _add_enemy_stagger(amount: int) -> void:
 		enemy_is_staggered = true
 		enemy_stagger = 0
 		_log("  [color=gold]★★ 敌人进入破绽状态！本回合所有伤害×2 ★★[/color]")
-		AudioManager.play_sfx("shield_break")
+		AudioManager.play_sfx("attack_hit")
 		_trigger_stagger_proc_fx()
 	_update_stagger_ui()
 
